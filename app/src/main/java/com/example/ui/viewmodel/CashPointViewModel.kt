@@ -1,0 +1,341 @@
+package com.example.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.data.export.CsvExporter
+import com.example.data.local.FeeBracketEntity
+import com.example.data.local.MvolaTransactionEntity
+import com.example.data.local.TransactionType
+import com.example.data.repository.CashPointRepository
+import com.example.ui.model.Formatters
+import com.example.ui.model.PeriodMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+enum class TypeFilter(val label: String) {
+    ALL("Rehetra"),
+    DEPOT("Dépôt"),
+    RETRAIT("Retrait"),
+    FAHANA("Fahana")
+}
+
+enum class LedgerViewMode(val label: String) {
+    TABLE("Tabilao"),
+    CARDS("Karatra")
+}
+
+data class DashboardMetrics(
+    val periodLabel: String = "",
+    val totalDepot: Long = 0L,
+    val depotCount: Int = 0,
+    val totalRetrait: Long = 0L,
+    val retraitCount: Int = 0,
+    val totalFahana: Long = 0L,
+    val fahanaCount: Int = 0,
+    val totalProfit: Long = 0L,
+    val totalBonus: Long = 0L,
+    val totalFrais: Long = 0L,
+    val latestSolde: Long? = null,
+    val depotPercent: Int = 0,
+    val retraitPercent: Int = 0,
+    val comparisonSummary: String = "Tsy mbola misy fifanakalozana",
+    val transactionCount: Int = 0
+)
+
+data class CashPointUiState(
+    val periodMode: PeriodMode = PeriodMode.DAILY,
+    val periodOffset: Int = 0,
+    val metrics: DashboardMetrics = DashboardMetrics(),
+    val periodTransactions: List<MvolaTransactionEntity> = emptyList(),
+    val allTransactionsCount: Int = 0,
+    val searchQuery: String = "",
+    val typeFilter: TypeFilter = TypeFilter.ALL,
+    val ledgerViewMode: LedgerViewMode = LedgerViewMode.TABLE,
+    val filteredTransactions: List<MvolaTransactionEntity> = emptyList(),
+    val feeBrackets: List<FeeBracketEntity> = emptyList(),
+    val isImporting: Boolean = false,
+    val statusMessage: String? = null
+)
+
+private data class FilterState(
+    val periodMode: PeriodMode = PeriodMode.DAILY,
+    val periodOffset: Int = 0,
+    val searchQuery: String = "",
+    val typeFilter: TypeFilter = TypeFilter.ALL,
+    val ledgerViewMode: LedgerViewMode = LedgerViewMode.TABLE,
+    val isImporting: Boolean = false,
+    val statusMessage: String? = null
+)
+
+class CashPointViewModel(
+    private val repository: CashPointRepository
+) : ViewModel() {
+
+    private val filterState = MutableStateFlow(FilterState())
+
+    init {
+        viewModelScope.launch {
+            repository.ensureDefaultFeeBrackets()
+        }
+    }
+
+    val uiState: StateFlow<CashPointUiState> = combine(
+        repository.allTransactions,
+        repository.feeBrackets,
+        filterState
+    ) { transactions, brackets, filters ->
+        val (startMillis, endMillis) = Formatters.periodBounds(filters.periodMode, filters.periodOffset)
+        val periodTx = transactions.filter { it.timestampMillis in startMillis until endMillis }
+        val metrics = computeMetrics(
+            periodLabel = Formatters.periodDisplayLabel(filters.periodMode, filters.periodOffset),
+            periodTransactions = periodTx,
+            allTransactions = transactions
+        )
+
+        val query = filters.searchQuery.trim().lowercase()
+        val filtered = transactions.filter { tx ->
+            val matchesType = when (filters.typeFilter) {
+                TypeFilter.ALL -> true
+                TypeFilter.DEPOT -> tx.type == TransactionType.DEPOT
+                TypeFilter.RETRAIT -> tx.type == TransactionType.RETRAIT
+                TypeFilter.FAHANA -> tx.type == TransactionType.FAHANA
+            }
+            val matchesQuery = query.isEmpty() ||
+                tx.name.lowercase().contains(query) ||
+                tx.phoneNumber.lowercase().contains(query) ||
+                tx.refId.lowercase().contains(query)
+            matchesType && matchesQuery
+        }
+
+        CashPointUiState(
+            periodMode = filters.periodMode,
+            periodOffset = filters.periodOffset,
+            metrics = metrics,
+            periodTransactions = periodTx,
+            allTransactionsCount = transactions.size,
+            searchQuery = filters.searchQuery,
+            typeFilter = filters.typeFilter,
+            ledgerViewMode = filters.ledgerViewMode,
+            filteredTransactions = filtered,
+            feeBrackets = brackets,
+            isImporting = filters.isImporting,
+            statusMessage = filters.statusMessage
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = CashPointUiState()
+    )
+
+    private fun computeMetrics(
+        periodLabel: String,
+        periodTransactions: List<MvolaTransactionEntity>,
+        allTransactions: List<MvolaTransactionEntity>
+    ): DashboardMetrics {
+        var totalDepot = 0L
+        var depotCount = 0
+        var totalRetrait = 0L
+        var retraitCount = 0
+        var totalFahana = 0L
+        var fahanaCount = 0
+        var totalProfit = 0L
+        var totalBonus = 0L
+        var totalFrais = 0L
+
+        for (tx in periodTransactions) {
+            when (tx.type) {
+                TransactionType.DEPOT -> {
+                    totalDepot += tx.amountH
+                    depotCount++
+                }
+                TransactionType.RETRAIT -> {
+                    totalRetrait += tx.amountH
+                    retraitCount++
+                }
+                TransactionType.FAHANA -> {
+                    totalFahana += tx.amountH
+                    fahanaCount++
+                }
+            }
+            totalProfit += tx.tombonyM
+            totalBonus += tx.bonusI
+            totalFrais += tx.fraisJ
+        }
+
+        val combinedDepotRetrait = totalDepot + totalRetrait
+        val depotPct: Int
+        val retraitPct: Int
+        val comparisonSummary: String
+        if (combinedDepotRetrait > 0L) {
+            depotPct = ((totalDepot * 100.0) / combinedDepotRetrait).roundToInt().coerceIn(0, 100)
+            retraitPct = 100 - depotPct
+            comparisonSummary = when {
+                depotPct > retraitPct -> "Ny Dépôt no ambony ($depotPct% vs $retraitPct%)"
+                retraitPct > depotPct -> "Ny Retrait no ambony ($retraitPct% vs $depotPct%)"
+                else -> "Mitovy ny Dépôt sy Retrait (50% vs 50%)"
+            }
+        } else {
+            depotPct = 0
+            retraitPct = 0
+            comparisonSummary = "Tsy mbola misy Dépôt na Retrait amin'ity vanim-potoana ity"
+        }
+
+        val latestSolde = periodTransactions.firstOrNull()?.solde ?: allTransactions.firstOrNull()?.solde
+
+        return DashboardMetrics(
+            periodLabel = periodLabel,
+            totalDepot = totalDepot,
+            depotCount = depotCount,
+            totalRetrait = totalRetrait,
+            retraitCount = retraitCount,
+            totalFahana = totalFahana,
+            fahanaCount = fahanaCount,
+            totalProfit = totalProfit,
+            totalBonus = totalBonus,
+            totalFrais = totalFrais,
+            latestSolde = latestSolde,
+            depotPercent = depotPct,
+            retraitPercent = retraitPct,
+            comparisonSummary = comparisonSummary,
+            transactionCount = periodTransactions.size
+        )
+    }
+
+    fun setPeriodMode(mode: PeriodMode) {
+        filterState.update { it.copy(periodMode = mode, periodOffset = 0) }
+    }
+
+    fun stepPeriod(delta: Int) {
+        filterState.update { it.copy(periodOffset = it.periodOffset + delta) }
+    }
+
+    fun resetPeriodToCurrent() {
+        filterState.update { it.copy(periodOffset = 0) }
+    }
+
+    fun setSearchQuery(query: String) {
+        filterState.update { it.copy(searchQuery = query) }
+    }
+
+    fun setTypeFilter(filter: TypeFilter) {
+        filterState.update { it.copy(typeFilter = filter) }
+    }
+
+    fun setLedgerViewMode(mode: LedgerViewMode) {
+        filterState.update { it.copy(ledgerViewMode = mode) }
+    }
+
+    fun ingestPastedSms(rawText: String) {
+        viewModelScope.launch {
+            val summary = repository.ingestPastedText(rawText)
+            val msg = when {
+                summary.parsedCount == 0 ->
+                    "Tsy nahitana endrika SMS MVola azo vakiana. Hamarino ny soratra napetaka."
+                summary.insertedCount == 0 ->
+                    "Efa voatahiry teo aloha ny Ref rehetra (${summary.duplicateCount} mitovy)."
+                summary.duplicateCount > 0 ->
+                    "SMS vaovao ${summary.insertedCount} voaray (${summary.duplicateCount} efa tao)."
+                else ->
+                    "SMS vaovao ${summary.insertedCount} voaray sy voakajy tsara!"
+            }
+            filterState.update { it.copy(statusMessage = msg) }
+        }
+    }
+
+    fun importInboxMessages(messages: List<Pair<String, Long>>) {
+        viewModelScope.launch {
+            filterState.update { it.copy(isImporting = true) }
+            try {
+                val summary = repository.ingestSmsMessages(messages)
+                val msg = when {
+                    summary.parsedCount == 0 ->
+                        "Tsy nahitana SMS MVola tao anaty boîte SMS."
+                    summary.insertedCount == 0 ->
+                        "Efa ao daholo ny SMS MVola rehetra (${summary.duplicateCount} Ref mitovy)."
+                    summary.duplicateCount > 0 ->
+                        "SMS vaovao ${summary.insertedCount} nampidirina (${summary.duplicateCount} efa tao)."
+                    else ->
+                        "SMS MVola ${summary.insertedCount} nampidirina avy ao amin'ny boîte SMS!"
+                }
+                filterState.update { it.copy(isImporting = false, statusMessage = msg) }
+            } catch (_: Exception) {
+                filterState.update {
+                    it.copy(
+                        isImporting = false,
+                        statusMessage = "Nisy olana teo am-pamakiana ny boîte SMS."
+                    )
+                }
+            }
+        }
+    }
+
+    fun deleteTransaction(id: Long) {
+        viewModelScope.launch {
+            repository.deleteTransaction(id)
+            filterState.update { it.copy(statusMessage = "Voafafa ilay fifanakalozana.") }
+        }
+    }
+
+    fun saveFeeBracket(bracket: FeeBracketEntity) {
+        viewModelScope.launch {
+            repository.saveFeeBracket(bracket)
+            val updatedCount = repository.recalculateAllDepotProfits()
+            val suffix = if (updatedCount > 0) " ($updatedCount Dépôt nohavaozina kajy)" else ""
+            filterState.update { it.copy(statusMessage = "Voatahiry ny sokajy sarany$suffix.") }
+        }
+    }
+
+    fun deleteFeeBracket(id: Long) {
+        viewModelScope.launch {
+            repository.deleteFeeBracket(id)
+            filterState.update { it.copy(statusMessage = "Voafafa ilay sokajy sarany.") }
+        }
+    }
+
+    fun resetFeeBrackets() {
+        viewModelScope.launch {
+            repository.resetFeeBracketsToDefault()
+            val updatedCount = repository.recalculateAllDepotProfits()
+            val suffix = if (updatedCount > 0) " ($updatedCount Dépôt nohavaozina kajy)" else ""
+            filterState.update { it.copy(statusMessage = "Naverina ny tabilao sarany fototra$suffix.") }
+        }
+    }
+
+    fun recalculateDepotProfits() {
+        viewModelScope.launch {
+            val count = repository.recalculateAllDepotProfits()
+            filterState.update {
+                it.copy(statusMessage = "Vita ny kajy vaovao ho an'ny Dépôt miisa $count.")
+            }
+        }
+    }
+
+    fun postStatusMessage(message: String) {
+        filterState.update { it.copy(statusMessage = message) }
+    }
+
+    fun clearStatusMessage() {
+        filterState.update { it.copy(statusMessage = null) }
+    }
+
+    fun buildCsvContent(): String {
+        return CsvExporter.toCsvString(uiState.value.filteredTransactions)
+    }
+
+    companion object {
+        fun provideFactory(repository: CashPointRepository): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return CashPointViewModel(repository) as T
+                }
+            }
+    }
+}

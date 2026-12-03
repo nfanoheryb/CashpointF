@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Cash Point F</string>
+    <string name="tab_dashboard">Topimaso</string>
+    <string name="tab_ledger">Tabilao</string>
+    <string name="tab_settings">Paramètres</string>
+
+    <string name="desc_back">Hiverina</string>
+    <string name="desc_clear_search">Fafao ny fikarohana</string>
+    <string name="desc_delete">Fafao</string>
+    <string name="desc_edit">Ovay</string>
+    <string name="desc_paste_sms">Apetaho SMS</string>
+    <string name="desc_import_sms">Hampiditra SMS taloha</string>
+    <string name="desc_export_csv">Hamoaka CSV</string>
+    <string name="desc_prev_period">Fotoana teo aloha</string>
+    <string name="desc_next_period">Fotoana manaraka</string>
+    <string name="desc_toggle_view">Hanova ny fomba fijery</string>
+    <string name="desc_add_bracket">Hanampy sokajy sarany</string>
+    <string name="desc_reset_brackets">Hamerina ny tabilao fototra</string>
+    <string name="desc_sms_status">Toetry ny famakiana SMS</string>
+</resources>

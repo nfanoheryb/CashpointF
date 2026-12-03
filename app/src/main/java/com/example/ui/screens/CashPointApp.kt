@@ -1,0 +1,338 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.data.local.MvolaTransactionEntity
+import com.example.sms.SmsInboxImporter
+import com.example.ui.viewmodel.CashPointViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private enum class AppTab(
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+) {
+    DASHBOARD(R.string.tab_dashboard, Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
+    LEDGER(R.string.tab_ledger, Icons.Filled.TableChart, Icons.Outlined.TableChart),
+    SETTINGS(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
+}
+
+@Composable
+fun CashPointApp(
+    viewModel: CashPointViewModel
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var currentTab by remember { mutableStateOf(AppTab.DASHBOARD) }
+    var showPasteDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var selectedTransaction by remember { mutableStateOf<MvolaTransactionEntity?>(null) }
+
+    var hasSmsPermissions by remember {
+        mutableStateOf(checkSmsPermissions(context))
+    }
+
+    var pendingImportAfterPermission by remember { mutableStateOf(false) }
+
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val readGranted = results[Manifest.permission.READ_SMS] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+        val receiveGranted = results[Manifest.permission.RECEIVE_SMS] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+        hasSmsPermissions = readGranted && receiveGranted
+
+        if (readGranted && pendingImportAfterPermission) {
+            pendingImportAfterPermission = false
+            scope.launch {
+                val messages = SmsInboxImporter.readInboxMessages(context)
+                viewModel.importInboxMessages(messages)
+            }
+        } else {
+            pendingImportAfterPermission = false
+            if (hasSmsPermissions) {
+                viewModel.postStatusMessage("Nahazo alalana ny famakiana SMS ho azy!")
+            } else {
+                viewModel.postStatusMessage("Tsy nahazo alalana SMS. Afaka mampiasa \"Coller SMS\" ihany ianao.")
+            }
+        }
+    }
+
+    val createCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val csvText = viewModel.buildCsvContent()
+                val ok = withContext(Dispatchers.IO) {
+                    try {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(csvText.toByteArray(Charsets.UTF_8))
+                        }
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+                if (ok) {
+                    viewModel.postStatusMessage("Voatahiry soa aman-tsara ny rakitra CSV!")
+                } else {
+                    viewModel.postStatusMessage("Tsy nahatahiry ny rakitra CSV.")
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(uiState.statusMessage) {
+        val message = uiState.statusMessage
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearStatusMessage()
+        }
+    }
+
+    if (currentTab != AppTab.DASHBOARD) {
+        BackHandler { currentTab = AppTab.DASHBOARD }
+    }
+
+    val triggerRequestSmsPermissions = {
+        smsPermissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.RECEIVE_SMS,
+                Manifest.permission.READ_SMS
+            )
+        )
+    }
+
+    val triggerImportInboxSms: () -> Unit = {
+        val readGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_SMS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (readGranted) {
+            scope.launch {
+                val messages = SmsInboxImporter.readInboxMessages(context)
+                viewModel.importInboxMessages(messages)
+            }
+        } else {
+            pendingImportAfterPermission = true
+            triggerRequestSmsPermissions()
+        }
+    }
+
+    val triggerSaveCsv = {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.FRANCE).format(Date())
+        createCsvLauncher.launch("cash_point_f_mvola_$stamp.csv")
+    }
+
+    val triggerShareCsv = {
+        scope.launch {
+            val csvText = viewModel.buildCsvContent()
+            val file = withContext(Dispatchers.IO) {
+                val exportDir = File(context.cacheDir, "csv_exports").apply { mkdirs() }
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.FRANCE).format(Date())
+                File(exportDir, "cash_point_f_mvola_$stamp.csv").apply {
+                    writeText(csvText, Charsets.UTF_8)
+                }
+            }
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "Cash Point F — Tabilao MVola")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(shareIntent, "Sokafy na zarao CSV"))
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
+
+        Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            bottomBar = {
+                if (!useRail) {
+                    NavigationBar {
+                        AppTab.entries.forEach { tab ->
+                            val selected = currentTab == tab
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { currentTab = tab },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = stringResource(tab.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(tab.labelRes)) },
+                                modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useRail) {
+                    NavigationRail {
+                        AppTab.entries.forEach { tab ->
+                            val selected = currentTab == tab
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { currentTab = tab },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = stringResource(tab.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(tab.labelRes)) },
+                                modifier = Modifier.testTag("nav_rail_${tab.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+
+                when (currentTab) {
+                    AppTab.DASHBOARD -> DashboardScreen(
+                        uiState = uiState,
+                        hasSmsPermissions = hasSmsPermissions,
+                        onRequestSmsPermissions = triggerRequestSmsPermissions,
+                        onSelectPeriodMode = viewModel::setPeriodMode,
+                        onStepPeriod = viewModel::stepPeriod,
+                        onResetPeriod = viewModel::resetPeriodToCurrent,
+                        onOpenPasteDialog = { showPasteDialog = true },
+                        onImportInboxSms = triggerImportInboxSms,
+                        onOpenExportDialog = { showExportDialog = true },
+                        onOpenLedger = { currentTab = AppTab.LEDGER },
+                        onSelectTransaction = { selectedTransaction = it }
+                    )
+
+                    AppTab.LEDGER -> LedgerScreen(
+                        uiState = uiState,
+                        onSearchQueryChange = viewModel::setSearchQuery,
+                        onSelectTypeFilter = viewModel::setTypeFilter,
+                        onSelectViewMode = viewModel::setLedgerViewMode,
+                        onOpenPasteDialog = { showPasteDialog = true },
+                        onOpenExportDialog = { showExportDialog = true },
+                        onSelectTransaction = { selectedTransaction = it }
+                    )
+
+                    AppTab.SETTINGS -> SettingsScreen(
+                        uiState = uiState,
+                        hasSmsPermissions = hasSmsPermissions,
+                        onRequestSmsPermissions = triggerRequestSmsPermissions,
+                        onImportInboxSms = triggerImportInboxSms,
+                        onSaveFeeBracket = viewModel::saveFeeBracket,
+                        onDeleteFeeBracket = viewModel::deleteFeeBracket,
+                        onResetFeeBrackets = viewModel::resetFeeBrackets,
+                        onRecalculateDepotProfits = viewModel::recalculateDepotProfits
+                    )
+                }
+            }
+        }
+    }
+
+    if (showPasteDialog) {
+        PasteSmsDialog(
+            onDismiss = { showPasteDialog = false },
+            onSubmit = { rawText ->
+                showPasteDialog = false
+                viewModel.ingestPastedSms(rawText)
+            }
+        )
+    }
+
+    if (showExportDialog) {
+        ExportCsvDialog(
+            transactionCount = uiState.filteredTransactions.size,
+            onSaveToDevice = triggerSaveCsv,
+            onShareCsv = { triggerShareCsv() },
+            onDismiss = { showExportDialog = false }
+        )
+    }
+
+    selectedTransaction?.let { tx ->
+        TransactionDetailSheet(
+            transaction = tx,
+            onDismiss = { selectedTransaction = null },
+            onDelete = { id -> viewModel.deleteTransaction(id) }
+        )
+    }
+}
+
+private fun checkSmsPermissions(context: Context): Boolean {
+    val receive = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.RECEIVE_SMS
+    ) == PackageManager.PERMISSION_GRANTED
+    val read = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.READ_SMS
+    ) == PackageManager.PERMISSION_GRANTED
+    return receive && read
+}

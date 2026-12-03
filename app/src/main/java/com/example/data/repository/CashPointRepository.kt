@@ -1,0 +1,103 @@
+package com.example.data.repository
+
+import com.example.data.local.DefaultFeeBrackets
+import com.example.data.local.FeeBracketEntity
+import com.example.data.local.MvolaDao
+import com.example.data.local.MvolaTransactionEntity
+import com.example.data.local.TransactionType
+import com.example.data.parser.MvolaSmsParser
+import com.example.data.parser.ParsedSms
+import com.example.data.parser.ProfitCalculator
+import kotlinx.coroutines.flow.Flow
+
+data class ImportSummary(
+    val parsedCount: Int,
+    val insertedCount: Int,
+    val duplicateCount: Int
+)
+
+class CashPointRepository(private val dao: MvolaDao) {
+
+    val allTransactions: Flow<List<MvolaTransactionEntity>> = dao.observeAllTransactions()
+    val feeBrackets: Flow<List<FeeBracketEntity>> = dao.observeFeeBrackets()
+
+    suspend fun ensureDefaultFeeBrackets() {
+        if (dao.countFeeBrackets() == 0) {
+            dao.insertFeeBrackets(DefaultFeeBrackets.ALL)
+        }
+    }
+
+    suspend fun ingestSingleSms(
+        rawSms: String,
+        fallbackTimestampMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        ensureDefaultFeeBrackets()
+        val parsed = MvolaSmsParser.parseSingle(rawSms, fallbackTimestampMillis) ?: return false
+        val brackets = dao.getFeeBracketsOnce()
+        val entity = ProfitCalculator.calculate(parsed, brackets)
+        return dao.insertTransaction(entity) != -1L
+    }
+
+    suspend fun ingestPastedText(
+        rawText: String,
+        fallbackTimestampMillis: Long = System.currentTimeMillis()
+    ): ImportSummary {
+        ensureDefaultFeeBrackets()
+        val parsedList = MvolaSmsParser.parseBatch(rawText, fallbackTimestampMillis)
+        return insertParsedList(parsedList)
+    }
+
+    suspend fun ingestSmsMessages(messages: List<Pair<String, Long>>): ImportSummary {
+        ensureDefaultFeeBrackets()
+        val parsedList = messages.mapNotNull { (body, timestamp) ->
+            MvolaSmsParser.parseSingle(body, timestamp)
+        }
+        return insertParsedList(parsedList)
+    }
+
+    private suspend fun insertParsedList(parsedList: List<ParsedSms>): ImportSummary {
+        if (parsedList.isEmpty()) {
+            return ImportSummary(parsedCount = 0, insertedCount = 0, duplicateCount = 0)
+        }
+        val brackets = dao.getFeeBracketsOnce()
+        val entities = parsedList.map { ProfitCalculator.calculate(it, brackets) }
+        val rowIds = dao.insertTransactions(entities)
+        val inserted = rowIds.count { it != -1L }
+        val duplicates = rowIds.size - inserted
+        return ImportSummary(
+            parsedCount = parsedList.size,
+            insertedCount = inserted,
+            duplicateCount = duplicates
+        )
+    }
+
+    suspend fun deleteTransaction(id: Long) {
+        dao.deleteTransactionById(id)
+    }
+
+    suspend fun saveFeeBracket(bracket: FeeBracketEntity) {
+        if (bracket.id == 0L) {
+            dao.insertFeeBracket(bracket)
+        } else {
+            dao.updateFeeBracket(bracket)
+        }
+    }
+
+    suspend fun deleteFeeBracket(id: Long) {
+        dao.deleteFeeBracketById(id)
+    }
+
+    suspend fun resetFeeBracketsToDefault() {
+        dao.deleteAllFeeBrackets()
+        dao.insertFeeBrackets(DefaultFeeBrackets.ALL)
+    }
+
+    suspend fun recalculateAllDepotProfits(): Int {
+        val brackets = dao.getFeeBracketsOnce()
+        val depots = dao.getTransactionsByTypeOnce(TransactionType.DEPOT)
+        if (depots.isEmpty()) return 0
+        val updated = depots.map { ProfitCalculator.recalculateDepot(it, brackets) }
+        dao.updateTransactions(updated)
+        return updated.size
+    }
+}

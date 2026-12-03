@@ -1,0 +1,530 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MarkEmailRead
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.local.FeeBracketEntity
+import com.example.ui.model.Formatters
+import com.example.ui.theme.DepotEmerald
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.RetraitAmber
+import com.example.ui.viewmodel.CashPointUiState
+
+@Composable
+fun SettingsScreen(
+    uiState: CashPointUiState,
+    hasSmsPermissions: Boolean,
+    onRequestSmsPermissions: () -> Unit,
+    onImportInboxSms: () -> Unit,
+    onSaveFeeBracket: (FeeBracketEntity) -> Unit,
+    onDeleteFeeBracket: (Long) -> Unit,
+    onResetFeeBrackets: () -> Unit,
+    onRecalculateDepotProfits: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var editingBracket by remember { mutableStateOf<FeeBracketEntity?>(null) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var showResetConfirm by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 820.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Text(
+                    text = "Paramètres & Tabilao Sarany",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+            }
+
+            // Auto SMS permission & import card
+            item {
+                ElevatedCard(
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (hasSmsPermissions) Icons.Filled.MarkEmailRead else Icons.Filled.Sms,
+                                contentDescription = null,
+                                tint = if (hasSmsPermissions) DepotEmerald else RetraitAmber
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Famakiana SMS MVola ho azy",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = if (hasSmsPermissions) {
+                                        "Efa nahazo alalana: mamaky SMS vao tonga sy afaka maka SMS taloha."
+                                    } else {
+                                        "Mbola mila alalana RECEIVE_SMS & READ_SMS mba hamakiana ho azy."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (!hasSmsPermissions) {
+                                Button(
+                                    onClick = onRequestSmsPermissions,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("settings_grant_sms_button")
+                                ) {
+                                    Text("Omeo alalana SMS")
+                                }
+                            }
+                            FilledTonalButton(
+                                onClick = onImportInboxSms,
+                                enabled = !uiState.isImporting,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_import_sms_button")
+                            ) {
+                                Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Haka SMS taloha")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Profit Formulas Card
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Raikipohy kajy Tombony (M)",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "• Dépôt: Tombony (M) = K - L - Frais (J) + Bonus (I)",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = "• Retrait: K = 0, L = 0, J = 0 → Tombony (M) = Bonus (I)",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = "• Fahana: K = 0, L = 0 → Tombony (M) = Bonus (I) - Frais (J)",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+
+            // Fee Brackets Header + Controls
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Tabilao sarany ho an'ny Dépôt",
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                text = "Sokajy miisa ${uiState.feeBrackets.size} (Vola H → K sy L)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Button(
+                            onClick = { showAddDialog = true },
+                            modifier = Modifier.testTag("add_fee_bracket_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = stringResource(R.string.desc_add_bracket),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("Hanampy")
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onRecalculateDepotProfits,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("recalculate_profits_button")
+                        ) {
+                            Icon(Icons.Filled.Calculate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Hamerina kajy", maxLines = 1)
+                        }
+
+                        OutlinedButton(
+                            onClick = { showResetConfirm = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("reset_fee_brackets_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.RestartAlt,
+                                contentDescription = stringResource(R.string.desc_reset_brackets),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Tabilao fototra", maxLines = 1)
+                        }
+                    }
+                }
+            }
+
+            // Table header for brackets
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Vola H (Ar)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.weight(1.6f)
+                        )
+                        Text(
+                            text = "K",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.weight(0.8f)
+                        )
+                        Text(
+                            text = "L",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.weight(0.8f)
+                        )
+                        Spacer(Modifier.width(88.dp))
+                    }
+                }
+            }
+
+            items(
+                items = uiState.feeBrackets,
+                key = { it.id }
+            ) { bracket ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.small,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("fee_bracket_row_${bracket.id}")
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${Formatters.formatNumber(bracket.minAmount)} – ${Formatters.formatNumber(bracket.maxAmount)}",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                modifier = Modifier.weight(1.6f)
+                            )
+                            Text(
+                                text = Formatters.formatNumber(bracket.mandefaSyMakaK),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(0.8f)
+                            )
+                            Text(
+                                text = Formatters.formatNumber(bracket.vidinyMakaL),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.weight(0.8f)
+                            )
+                            IconButton(
+                                onClick = { editingBracket = bracket },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("edit_bracket_${bracket.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Edit,
+                                    contentDescription = stringResource(R.string.desc_edit),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { onDeleteFeeBracket(bracket.id) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("delete_bracket_${bracket.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Delete,
+                                    contentDescription = stringResource(R.string.desc_delete),
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(16.dp)) }
+        }
+    }
+
+    if (showAddDialog) {
+        EditFeeBracketDialog(
+            initial = null,
+            onDismiss = { showAddDialog = false },
+            onSave = { bracket ->
+                showAddDialog = false
+                onSaveFeeBracket(bracket)
+            }
+        )
+    }
+
+    editingBracket?.let { bracket ->
+        EditFeeBracketDialog(
+            initial = bracket,
+            onDismiss = { editingBracket = null },
+            onSave = { updated ->
+                editingBracket = null
+                onSaveFeeBracket(updated)
+            }
+        )
+    }
+
+    if (showResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirm = false },
+            title = { Text("Hamerina ny tabilao fototra?") },
+            text = {
+                Text("Ho averina amin'ny sokajy 13 fototra ny sarany Dépôt rehetra ary ho kajina indray ny Dépôt.")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showResetConfirm = false
+                    onResetFeeBrackets()
+                }) {
+                    Text("Eny, avereno")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetConfirm = false }) {
+                    Text("Tsia")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun EditFeeBracketDialog(
+    initial: FeeBracketEntity?,
+    onDismiss: () -> Unit,
+    onSave: (FeeBracketEntity) -> Unit
+) {
+    var minText by remember { mutableStateOf(initial?.minAmount?.toString() ?: "") }
+    var maxText by remember { mutableStateOf(initial?.maxAmount?.toString() ?: "") }
+    var kText by remember { mutableStateOf(initial?.mandefaSyMakaK?.toString() ?: "") }
+    var lText by remember { mutableStateOf(initial?.vidinyMakaL?.toString() ?: "") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(if (initial == null) "Hanampy sokajy sarany" else "Hanova sokajy sarany")
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = minText,
+                        onValueChange = { minText = it.filter(Char::isDigit); errorMsg = null },
+                        label = { Text("Min (Ar)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("bracket_min_input")
+                    )
+                    OutlinedTextField(
+                        value = maxText,
+                        onValueChange = { maxText = it.filter(Char::isDigit); errorMsg = null },
+                        label = { Text("Max (Ar)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("bracket_max_input")
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = kText,
+                        onValueChange = { kText = it.filter(Char::isDigit); errorMsg = null },
+                        label = { Text("Mandefa/maka (K)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("bracket_k_input")
+                    )
+                    OutlinedTextField(
+                        value = lText,
+                        onValueChange = { lText = it.filter(Char::isDigit); errorMsg = null },
+                        label = { Text("Vidiny maka (L)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("bracket_l_input")
+                    )
+                }
+                if (errorMsg != null) {
+                    Text(
+                        text = errorMsg!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val min = minText.toLongOrNull()
+                    val max = maxText.toLongOrNull()
+                    val k = kText.toLongOrNull()
+                    val l = lText.toLongOrNull()
+                    when {
+                        min == null || max == null || k == null || l == null ->
+                            errorMsg = "Fenoy daholo ny isa rehetra."
+                        min > max ->
+                            errorMsg = "Tsy tokony hihoatra ny Max ny Min."
+                        else -> onSave(
+                            FeeBracketEntity(
+                                id = initial?.id ?: 0L,
+                                minAmount = min,
+                                maxAmount = max,
+                                mandefaSyMakaK = k,
+                                vidinyMakaL = l
+                            )
+                        )
+                    }
+                },
+                modifier = Modifier.testTag("save_bracket_button")
+            ) {
+                Text("Tahirizo")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Aoka ihany")
+            }
+        }
+    )
+}
