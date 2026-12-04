@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -49,6 +51,7 @@ import com.example.R
 import com.example.data.local.MvolaTransactionEntity
 import com.example.sms.SmsInboxImporter
 import com.example.ui.viewmodel.CashPointViewModel
+import com.example.ui.viewmodel.TypeFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,6 +83,7 @@ fun CashPointApp(
     var showPasteDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
     var selectedTransaction by remember { mutableStateOf<MvolaTransactionEntity?>(null) }
+    var validatingTransaction by remember { mutableStateOf<MvolaTransactionEntity?>(null) }
 
     var hasSmsPermissions by remember {
         mutableStateOf(checkSmsPermissions(context))
@@ -137,6 +141,54 @@ fun CashPointApp(
         }
     }
 
+    val createBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val jsonText = viewModel.buildBackupJson()
+                val ok = withContext(Dispatchers.IO) {
+                    try {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(jsonText.toByteArray(Charsets.UTF_8))
+                        }
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+                if (ok) {
+                    viewModel.postStatusMessage("Voatahiry soa aman-tsara ny tahiry (.json)!")
+                } else {
+                    viewModel.postStatusMessage("Tsy nahatahiry ny tahiry.")
+                }
+            }
+        }
+    }
+
+    val restoreBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val jsonText = withContext(Dispatchers.IO) {
+                    try {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                            it.readText()
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                if (jsonText != null) {
+                    viewModel.restoreBackupJson(jsonText)
+                } else {
+                    viewModel.postStatusMessage("Tsy afaka namaky ilay rakitra tahiry.")
+                }
+            }
+        }
+    }
+
     LaunchedEffect(uiState.statusMessage) {
         val message = uiState.statusMessage
         if (message != null) {
@@ -176,7 +228,7 @@ fun CashPointApp(
 
     val triggerSaveCsv = {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.FRANCE).format(Date())
-        createCsvLauncher.launch("cash_point_f_mvola_$stamp.csv")
+        createCsvLauncher.launch("cash_point_f_$stamp.csv")
     }
 
     val triggerShareCsv = {
@@ -185,7 +237,7 @@ fun CashPointApp(
             val file = withContext(Dispatchers.IO) {
                 val exportDir = File(context.cacheDir, "csv_exports").apply { mkdirs() }
                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.FRANCE).format(Date())
-                File(exportDir, "cash_point_f_mvola_$stamp.csv").apply {
+                File(exportDir, "cash_point_f_$stamp.csv").apply {
                     writeText(csvText, Charsets.UTF_8)
                 }
             }
@@ -197,12 +249,48 @@ fun CashPointApp(
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/csv"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Cash Point F — Tabilao MVola")
+                putExtra(Intent.EXTRA_SUBJECT, "Cash Point F — Tabilao")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(Intent.createChooser(shareIntent, "Sokafy na zarao CSV"))
         }
     }
+
+    val triggerSaveBackup = {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.FRANCE).format(Date())
+        createBackupLauncher.launch("cash_point_f_backup_$stamp.json")
+    }
+
+    val triggerShareBackup = {
+        scope.launch {
+            val jsonText = viewModel.buildBackupJson()
+            val file = withContext(Dispatchers.IO) {
+                val exportDir = File(context.cacheDir, "backup_exports").apply { mkdirs() }
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.FRANCE).format(Date())
+                File(exportDir, "cash_point_f_backup_$stamp.json").apply {
+                    writeText(jsonText, Charsets.UTF_8)
+                }
+            }
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "Cash Point F — Tahiry")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(shareIntent, "Zarao ny tahiry"))
+        }
+    }
+
+    val triggerRestoreBackup = {
+        restoreBackupLauncher.launch(arrayOf("application/json", "*/*"))
+    }
+
+    val pendingCount = uiState.pendingValidationTransactions.size
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -219,9 +307,10 @@ fun CashPointApp(
                                 selected = selected,
                                 onClick = { currentTab = tab },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = stringResource(tab.labelRes)
+                                    TabIconWithOptionalBadge(
+                                        tab = tab,
+                                        selected = selected,
+                                        pendingCount = if (tab == AppTab.LEDGER) pendingCount else 0
                                     )
                                 },
                                 label = { Text(stringResource(tab.labelRes)) },
@@ -245,9 +334,10 @@ fun CashPointApp(
                                 selected = selected,
                                 onClick = { currentTab = tab },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = stringResource(tab.labelRes)
+                                    TabIconWithOptionalBadge(
+                                        tab = tab,
+                                        selected = selected,
+                                        pendingCount = if (tab == AppTab.LEDGER) pendingCount else 0
                                     )
                                 },
                                 label = { Text(stringResource(tab.labelRes)) },
@@ -262,6 +352,7 @@ fun CashPointApp(
                         uiState = uiState,
                         hasSmsPermissions = hasSmsPermissions,
                         onRequestSmsPermissions = triggerRequestSmsPermissions,
+                        onSelectOperatorFilter = viewModel::setDashboardOperatorFilter,
                         onSelectPeriodMode = viewModel::setPeriodMode,
                         onStepPeriod = viewModel::stepPeriod,
                         onResetPeriod = viewModel::resetPeriodToCurrent,
@@ -269,16 +360,23 @@ fun CashPointApp(
                         onImportInboxSms = triggerImportInboxSms,
                         onOpenExportDialog = { showExportDialog = true },
                         onOpenLedger = { currentTab = AppTab.LEDGER },
+                        onOpenPendingValidationQueue = {
+                            viewModel.setTypeFilter(TypeFilter.PENDING_VALIDATION)
+                            currentTab = AppTab.LEDGER
+                        },
+                        onValidateFirstPending = { tx -> validatingTransaction = tx },
                         onSelectTransaction = { selectedTransaction = it }
                     )
 
                     AppTab.LEDGER -> LedgerScreen(
                         uiState = uiState,
                         onSearchQueryChange = viewModel::setSearchQuery,
+                        onSelectOperatorFilter = viewModel::setLedgerOperatorFilter,
                         onSelectTypeFilter = viewModel::setTypeFilter,
                         onSelectViewMode = viewModel::setLedgerViewMode,
                         onOpenPasteDialog = { showPasteDialog = true },
                         onOpenExportDialog = { showExportDialog = true },
+                        onRequestValidate = { tx -> validatingTransaction = tx },
                         onSelectTransaction = { selectedTransaction = it }
                     )
 
@@ -287,6 +385,9 @@ fun CashPointApp(
                         hasSmsPermissions = hasSmsPermissions,
                         onRequestSmsPermissions = triggerRequestSmsPermissions,
                         onImportInboxSms = triggerImportInboxSms,
+                        onSaveBackup = triggerSaveBackup,
+                        onShareBackup = { triggerShareBackup() },
+                        onRestoreBackup = triggerRestoreBackup,
                         onSaveFeeBracket = viewModel::saveFeeBracket,
                         onDeleteFeeBracket = viewModel::deleteFeeBracket,
                         onResetFeeBrackets = viewModel::resetFeeBrackets,
@@ -320,8 +421,41 @@ fun CashPointApp(
         TransactionDetailSheet(
             transaction = tx,
             onDismiss = { selectedTransaction = null },
+            onRequestValidate = { toValidate -> validatingTransaction = toValidate },
             onDelete = { id -> viewModel.deleteTransaction(id) }
         )
+    }
+
+    validatingTransaction?.let { tx ->
+        ValidateDepotDialog(
+            transaction = tx,
+            onPreview = viewModel::previewDepotValidation,
+            onConfirm = { validatedTx, fraisJ ->
+                validatingTransaction = null
+                viewModel.validateDepotTransaction(validatedTx, fraisJ)
+            },
+            onDismiss = { validatingTransaction = null }
+        )
+    }
+}
+
+@Composable
+private fun TabIconWithOptionalBadge(
+    tab: AppTab,
+    selected: Boolean,
+    pendingCount: Int
+) {
+    val icon = if (selected) tab.selectedIcon else tab.unselectedIcon
+    if (pendingCount > 0) {
+        BadgedBox(
+            badge = {
+                Badge { Text(pendingCount.toString()) }
+            }
+        ) {
+            Icon(imageVector = icon, contentDescription = stringResource(tab.labelRes))
+        }
+    } else {
+        Icon(imageVector = icon, contentDescription = stringResource(tab.labelRes))
     }
 }
 

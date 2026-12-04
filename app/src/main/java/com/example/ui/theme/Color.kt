@@ -63,3 +63,13 @@ val RetraitAmber = Color(0xFFD96B16)
 val RetraitAmberTint = Color(0xFFFFEAD6)
 val FahanaBlue = Color(0xFF0284C7)
 val FahanaBlueTint = Color(0xFFD9F0FF)
+val FacturePurple = Color(0xFF7C3AED)
+val FacturePurpleTint = Color(0xFFEDE9FE)
+
+// Operator Brand Colors
+val MvolaGreen = Color(0xFF0B5D3B)
+val MvolaGreenTint = Color(0xFFD0F2E1)
+val OrangeBrand = Color(0xFFEA580C)
+val OrangeBrandTint = Color(0xFFFFEDD5)
+val AirtelBrand = Color(0xFFDC2626)
+val AirtelBrandTint = Color(0xFFFEE2E2)

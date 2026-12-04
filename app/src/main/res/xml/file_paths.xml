@@ -3,4 +3,7 @@
     <cache-path
         name="csv_exports"
         path="csv_exports/" />
+    <cache-path
+        name="backup_exports"
+        path="backup_exports/" />
 </paths>

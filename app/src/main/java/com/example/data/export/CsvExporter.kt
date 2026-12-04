@@ -6,6 +6,7 @@ object CsvExporter {
     private const val UTF8_BOM = "\uFEFF"
 
     private val headers = listOf(
+        "Mpandraharaha",
         "Karazana",
         "ID (Ref)",
         "Ambimbola (Solde)",
@@ -18,7 +19,8 @@ object CsvExporter {
         "Frais (J)",
         "Mandefa sy maka (K)",
         "Vidiny maka (L)",
-        "Tombony (M)"
+        "Tombony (M)",
+        "Fanamarinana"
     )
 
     fun toCsvString(transactions: List<MvolaTransactionEntity>): String {
@@ -27,6 +29,7 @@ object CsvExporter {
         sb.appendLine(headers.joinToString(",") { escapeCsv(it) })
         for (tx in transactions) {
             val row = listOf(
+                tx.operator.label,
                 tx.type.label,
                 tx.refId,
                 tx.solde.toString(),
@@ -39,7 +42,8 @@ object CsvExporter {
                 tx.fraisJ.toString(),
                 tx.mandefaSyMakaK.toString(),
                 tx.vidinyMakaL.toString(),
-                tx.tombonyM.toString()
+                tx.tombonyM.toString(),
+                if (tx.needsValidation) "Mila fanamarinana" else "Voamarina"
             )
             sb.appendLine(row.joinToString(",") { escapeCsv(it) })
         }

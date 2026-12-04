@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FileDownload
@@ -60,18 +61,22 @@ import com.example.data.local.MvolaTransactionEntity
 import com.example.ui.model.Formatters
 import com.example.ui.theme.DepotEmerald
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.RetraitAmber
 import com.example.ui.viewmodel.CashPointUiState
 import com.example.ui.viewmodel.LedgerViewMode
+import com.example.ui.viewmodel.OperatorFilter
 import com.example.ui.viewmodel.TypeFilter
 
 @Composable
 fun LedgerScreen(
     uiState: CashPointUiState,
     onSearchQueryChange: (String) -> Unit,
+    onSelectOperatorFilter: (OperatorFilter) -> Unit,
     onSelectTypeFilter: (TypeFilter) -> Unit,
     onSelectViewMode: (LedgerViewMode) -> Unit,
     onOpenPasteDialog: () -> Unit,
     onOpenExportDialog: () -> Unit,
+    onRequestValidate: (MvolaTransactionEntity) -> Unit,
     onSelectTransaction: (MvolaTransactionEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -79,9 +84,8 @@ fun LedgerScreen(
         modifier = modifier
             .fillMaxSize()
             .padding(top = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Top Header + Actions
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -91,7 +95,7 @@ fun LedgerScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Tabilao MVola",
+                    text = "Tabilao",
                     style = MaterialTheme.typography.headlineSmall
                 )
                 Text(
@@ -129,7 +133,6 @@ fun LedgerScreen(
             }
         }
 
-        // Search input
         OutlinedTextField(
             value = uiState.searchQuery,
             onValueChange = onSearchQueryChange,
@@ -157,26 +160,38 @@ fun LedgerScreen(
             placeholder = { Text("Hitady Anarana, Laharana, na Ref...") }
         )
 
-        // Filter chips + View mode switcher
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        // Operator filter chips
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(TypeFilter.entries) { filter ->
-                    FilterChip(
-                        selected = uiState.typeFilter == filter,
-                        onClick = { onSelectTypeFilter(filter) },
-                        label = { Text(filter.label, maxLines = 1) },
-                        modifier = Modifier.testTag("filter_chip_${filter.name.lowercase()}")
-                    )
+            items(OperatorFilter.entries) { opFilter ->
+                FilterChip(
+                    selected = uiState.ledgerOperatorFilter == opFilter,
+                    onClick = { onSelectOperatorFilter(opFilter) },
+                    label = { Text(opFilter.label, maxLines = 1) },
+                    modifier = Modifier.testTag("ledger_operator_${opFilter.name.lowercase()}")
+                )
+            }
+        }
+
+        // Type filter chips
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(TypeFilter.entries) { filter ->
+                val label = if (filter == TypeFilter.PENDING_VALIDATION && uiState.pendingValidationTransactions.isNotEmpty()) {
+                    "${filter.label} (${uiState.pendingValidationTransactions.size})"
+                } else {
+                    filter.label
                 }
+                FilterChip(
+                    selected = uiState.typeFilter == filter,
+                    onClick = { onSelectTypeFilter(filter) },
+                    label = { Text(label, maxLines = 1) },
+                    modifier = Modifier.testTag("filter_chip_${filter.name.lowercase()}")
+                )
             }
         }
 
@@ -224,7 +239,7 @@ fun LedgerScreen(
                 ) {
                     Text(
                         text = if (uiState.allTransactionsCount == 0) {
-                            "Tsy mbola misy SMS MVola voatahiry"
+                            "Tsy mbola misy SMS voatahiry"
                         } else {
                             "Tsy misy mifanaraka amin'ny fikarohana"
                         },
@@ -241,9 +256,13 @@ fun LedgerScreen(
                         FilledTonalButton(onClick = onOpenPasteDialog) {
                             Text("Coller SMS")
                         }
-                        if (uiState.searchQuery.isNotEmpty() || uiState.typeFilter != TypeFilter.ALL) {
+                        if (uiState.searchQuery.isNotEmpty() ||
+                            uiState.typeFilter != TypeFilter.ALL ||
+                            uiState.ledgerOperatorFilter != OperatorFilter.ALL
+                        ) {
                             OutlinedButton(onClick = {
                                 onSearchQueryChange("")
+                                onSelectOperatorFilter(OperatorFilter.ALL)
                                 onSelectTypeFilter(TypeFilter.ALL)
                             }) {
                                 Text("Esory ny sivana")
@@ -262,6 +281,7 @@ fun LedgerScreen(
 
                 LedgerViewMode.CARDS -> LedgerCardsList(
                     transactions = uiState.filteredTransactions,
+                    onRequestValidate = onRequestValidate,
                     onSelectTransaction = onSelectTransaction,
                     modifier = Modifier.weight(1f)
                 )
@@ -292,22 +312,21 @@ private fun ExcelLedgerTable(
             .padding(horizontal = 8.dp)
             .border(1.dp, borderColor, MaterialTheme.shapes.small)
     ) {
-        // Synchronized horizontal scroll container for header + rows + totals
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .horizontalScroll(horizontalScroll)
         ) {
-            // Header Row
             Row(
                 modifier = Modifier
                     .background(MaterialTheme.colorScheme.primaryContainer)
                     .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                ExcelHeaderCell("Mpandraharaha", 96.dp)
                 ExcelHeaderCell("Karazana", 86.dp)
-                ExcelHeaderCell("ID (Ref)", 118.dp)
-                ExcelHeaderCell("Ambimbola", 114.dp, TextAlign.End)
+                ExcelHeaderCell("ID (Ref)", 148.dp)
+                ExcelHeaderCell("Ambimbola", 112.dp, TextAlign.End)
                 ExcelHeaderCell("Anarana", 156.dp)
                 ExcelHeaderCell("Laharana", 110.dp)
                 ExcelHeaderCell("Daty", 84.dp)
@@ -318,10 +337,10 @@ private fun ExcelLedgerTable(
                 ExcelHeaderCell("Mandefa/Maka (K)", 126.dp, TextAlign.End)
                 ExcelHeaderCell("Vidiny Maka (L)", 120.dp, TextAlign.End)
                 ExcelHeaderCell("Tombony (M)", 114.dp, TextAlign.End)
+                ExcelHeaderCell("Fanamarinana", 118.dp)
             }
             HorizontalDivider(color = borderColor)
 
-            // Rows
             LazyColumn(
                 modifier = Modifier.weight(1f)
             ) {
@@ -344,14 +363,22 @@ private fun ExcelLedgerTable(
                     ) {
                         Box(
                             modifier = Modifier
+                                .width(96.dp)
+                                .padding(horizontal = 6.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            OperatorBadge(operator = tx.operator)
+                        }
+                        Box(
+                            modifier = Modifier
                                 .width(86.dp)
                                 .padding(horizontal = 6.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
                             TypeBadge(type = tx.type)
                         }
-                        ExcelMonoCell(tx.refId, 118.dp, TextAlign.Start)
-                        ExcelMonoCell(Formatters.formatNumber(tx.solde), 114.dp, TextAlign.End)
+                        ExcelMonoCell(tx.refId, 148.dp, TextAlign.Start)
+                        ExcelMonoCell(Formatters.formatNumber(tx.solde), 112.dp, TextAlign.End)
                         ExcelTextCell(tx.name, 156.dp)
                         ExcelMonoCell(tx.phoneNumber, 110.dp, TextAlign.Start)
                         ExcelMonoCell(tx.dateText, 84.dp, TextAlign.Start)
@@ -368,12 +395,17 @@ private fun ExcelLedgerTable(
                             bold = true,
                             color = if (tx.tombonyM >= 0) DepotEmerald else MaterialTheme.colorScheme.error
                         )
+                        ExcelTextCell(
+                            text = if (tx.needsValidation) "Mila hamarinina" else "Voamarina",
+                            width = 118.dp,
+                            bold = tx.needsValidation,
+                            color = if (tx.needsValidation) RetraitAmber else DepotEmerald
+                        )
                     }
                     HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
                 }
             }
 
-            // Totals Footer Row
             HorizontalDivider(color = MaterialTheme.colorScheme.primary)
             Row(
                 modifier = Modifier
@@ -381,7 +413,7 @@ private fun ExcelLedgerTable(
                     .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ExcelTextCell("TOTALY (${transactions.size})", 86.dp + 118.dp + 114.dp + 156.dp + 110.dp + 84.dp + 64.dp, bold = true)
+                ExcelTextCell("TOTALY (${transactions.size})", 96.dp + 86.dp + 148.dp + 112.dp + 156.dp + 110.dp + 84.dp + 64.dp, bold = true)
                 ExcelMonoCell(Formatters.formatNumber(totalH), 106.dp, TextAlign.End, bold = true)
                 ExcelMonoCell(Formatters.formatNumber(totalI), 94.dp, TextAlign.End, bold = true)
                 ExcelMonoCell(Formatters.formatNumber(totalJ), 92.dp, TextAlign.End, bold = true)
@@ -394,6 +426,7 @@ private fun ExcelLedgerTable(
                     bold = true,
                     color = if (totalM >= 0) DepotEmerald else MaterialTheme.colorScheme.error
                 )
+                ExcelTextCell("", 118.dp)
             }
         }
     }
@@ -423,7 +456,8 @@ private fun ExcelHeaderCell(
 private fun ExcelTextCell(
     text: String,
     width: Dp,
-    bold: Boolean = false
+    bold: Boolean = false,
+    color: Color = MaterialTheme.colorScheme.onSurface
 ) {
     Text(
         text = text,
@@ -432,6 +466,7 @@ private fun ExcelTextCell(
             .padding(horizontal = 8.dp),
         style = MaterialTheme.typography.bodySmall,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
@@ -464,6 +499,7 @@ private fun ExcelMonoCell(
 @Composable
 private fun LedgerCardsList(
     transactions: List<MvolaTransactionEntity>,
+    onRequestValidate: (MvolaTransactionEntity) -> Unit,
     onSelectTransaction: (MvolaTransactionEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -494,16 +530,10 @@ private fun LedgerCardsList(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            OperatorBadge(operator = tx.operator)
                             TypeBadge(type = tx.type)
-                            Text(
-                                text = "Ref: ${tx.refId}",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                         Text(
                             text = "${tx.dateText} • ${tx.timeText}",
@@ -525,11 +555,13 @@ private fun LedgerCardsList(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = tx.phoneNumber,
+                                text = "${tx.phoneNumber} • Ref ${tx.refId}",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = JetBrainsMonoFontFamily
                                 ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
@@ -546,6 +578,19 @@ private fun LedgerCardsList(
                                 ),
                                 color = if (tx.tombonyM >= 0) DepotEmerald else MaterialTheme.colorScheme.error
                             )
+                        }
+                    }
+
+                    if (tx.needsValidation) {
+                        FilledTonalButton(
+                            onClick = { onRequestValidate(tx) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("card_validate_button_${tx.refId}")
+                        ) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Hamarino Dépôt (Frais J)")
                         }
                     }
 

@@ -17,4 +17,6 @@
     <string name="desc_add_bracket">Hanampy sokajy sarany</string>
     <string name="desc_reset_brackets">Hamerina ny tabilao fototra</string>
     <string name="desc_sms_status">Toetry ny famakiana SMS</string>
+    <string name="desc_backup_save">Hitahiry tahiry</string>
+    <string name="desc_backup_restore">Hamerina tahiry</string>
 </resources>

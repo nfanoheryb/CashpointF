@@ -10,6 +10,7 @@ import androidx.room.PrimaryKey
 )
 data class MvolaTransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val operator: OperatorType = OperatorType.MVOLA,
     val type: TransactionType,
     val refId: String,
     val solde: Long,
@@ -24,6 +25,7 @@ data class MvolaTransactionEntity(
     val mandefaSyMakaK: Long,
     val vidinyMakaL: Long,
     val tombonyM: Long,
+    val needsValidation: Boolean = false,
     val rawSms: String,
     val createdAtMillis: Long = System.currentTimeMillis()
 )

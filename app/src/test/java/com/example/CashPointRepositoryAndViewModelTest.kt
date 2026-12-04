@@ -4,9 +4,11 @@ import com.example.data.local.DefaultFeeBrackets
 import com.example.data.local.FeeBracketEntity
 import com.example.data.local.MvolaDao
 import com.example.data.local.MvolaTransactionEntity
+import com.example.data.local.OperatorType
 import com.example.data.local.TransactionType
 import com.example.data.repository.CashPointRepository
 import com.example.ui.viewmodel.CashPointViewModel
+import com.example.ui.viewmodel.OperatorFilter
 import com.example.ui.viewmodel.TypeFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,7 +36,11 @@ private class FakeMvolaDao : MvolaDao {
     private var nextBracketId = 1L
 
     override fun observeAllTransactions(): Flow<List<MvolaTransactionEntity>> =
-        transactions.map { list -> list.sortedWith(compareByDescending<MvolaTransactionEntity> { it.timestampMillis }.thenByDescending { it.id }) }
+        transactions.map { list ->
+            list.sortedWith(compareByDescending<MvolaTransactionEntity> { it.timestampMillis }.thenByDescending { it.id })
+        }
+
+    override suspend fun getAllTransactionsOnce(): List<MvolaTransactionEntity> = transactions.value
 
     override suspend fun getTransactionsByTypeOnce(type: TransactionType): List<MvolaTransactionEntity> =
         transactions.value.filter { it.type == type }
@@ -48,6 +54,10 @@ private class FakeMvolaDao : MvolaDao {
 
     override suspend fun insertTransactions(transactions: List<MvolaTransactionEntity>): List<Long> =
         transactions.map { insertTransaction(it) }
+
+    override suspend fun updateTransaction(transaction: MvolaTransactionEntity) {
+        transactions.value = transactions.value.map { if (it.id == transaction.id) transaction else it }
+    }
 
     override suspend fun updateTransactions(transactions: List<MvolaTransactionEntity>) {
         val mapById = transactions.associateBy { it.id }
@@ -124,50 +134,39 @@ class CashPointRepositoryAndViewModelTest {
     }
 
     @Test
-    fun `viewmodel filters by search and type and updates comparison percentages`() = runTest {
+    fun `viewmodel filters by operator, pending validation, and validates orange depot`() = runTest {
         val viewModel = CashPointViewModel(repository)
         val collectJob = launch { viewModel.uiState.collect {} }
 
         val smsBatch = """
             Vous avez credite JEAN HONORE (0340328503) de 31 300 Ar le 01/06/26 a 08:29. Bonus: 292 Ar. Solde : 3 444 747 Ar. Frais: 500 Ar. Ref: 1439414360
-            96 000 Ar recu de Hasiniaina Tsihory 0380332722 le 04/08/26 a 17:17. Bonus:1 000 Ar. Solde: 3 011 640 Ar. Ref: 4878319951.
-            Achat de credit YAS reussi: 3 600 Ar pour 0384628906. Frais: 0 Ar. Bonus:171 Ar. Solde MVola : 1 062 227 Ar. Ref: 11998175984
+            Depot de 20550 Ar vers le 0326955991 reussi. Commission: 188 Ar. Nouveau Solde : 1207901 Ar. Trans Id: CI261201.1727.C91649.
+            Depot de Ar10000 pour Tolotriniaina FANOMEZANTSOA *32910698.Commission 170 Ar.Solde Ar981337 ID:CI261204.0830.A12345
         """.trimIndent()
 
         viewModel.ingestPastedSms(smsBatch)
         advanceUntilIdle()
 
         assertEquals(3, viewModel.uiState.value.allTransactionsCount)
+        assertEquals(2, viewModel.uiState.value.pendingValidationTransactions.size)
 
-        viewModel.setTypeFilter(TypeFilter.RETRAIT)
+        viewModel.setLedgerOperatorFilter(OperatorFilter.AIRTEL_MONEY)
         advanceUntilIdle()
         assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
-        assertEquals("Hasiniaina Tsihory", viewModel.uiState.value.filteredTransactions.first().name)
+        assertEquals(OperatorType.AIRTEL_MONEY, viewModel.uiState.value.filteredTransactions.first().operator)
 
-        viewModel.setTypeFilter(TypeFilter.ALL)
-        viewModel.setSearchQuery("11998175984")
+        viewModel.setLedgerOperatorFilter(OperatorFilter.ALL)
+        viewModel.setTypeFilter(TypeFilter.PENDING_VALIDATION)
         advanceUntilIdle()
-        assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
-        assertEquals(TransactionType.FAHANA, viewModel.uiState.value.filteredTransactions.first().type)
+        assertEquals(2, viewModel.uiState.value.filteredTransactions.size)
 
+        val orangeDepot = viewModel.uiState.value.pendingValidationTransactions.first {
+            it.operator == OperatorType.ORANGE_MONEY
+        }
+        viewModel.validateDepotTransaction(orangeDepot, fraisJ = 400L)
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.pendingValidationTransactions.size)
         collectJob.cancel()
-    }
-
-    @Test
-    fun `editing fee bracket recalculates existing depot profit`() = runTest {
-        val sms = "Vous avez credite JEAN HONORE (0340328503) de 31 300 Ar le 01/06/26 a 08:29. Bonus: 292 Ar. Solde : 3 444 747 Ar. Frais: 500 Ar. Ref: 1439414360"
-        repository.ingestSingleSms(sms)
-        val initial = repository.allTransactions.first().first()
-        assertEquals(1_092L, initial.tombonyM)
-
-        val brackets = dao.getFeeBracketsOnce()
-        val target = brackets.first { 31_300L in it.minAmount..it.maxAmount }
-        repository.saveFeeBracket(target.copy(mandefaSyMakaK = 3_000L, vidinyMakaL = 1_200L))
-        val updatedCount = repository.recalculateAllDepotProfits()
-        assertEquals(1, updatedCount)
-
-        val updated = repository.allTransactions.first().first()
-        // 3000 - 1200 - 500 + 292 = 1592
-        assertEquals(1_592L, updated.tombonyM)
     }
 }

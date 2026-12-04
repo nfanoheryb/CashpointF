@@ -18,11 +18,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
@@ -65,6 +68,9 @@ fun SettingsScreen(
     hasSmsPermissions: Boolean,
     onRequestSmsPermissions: () -> Unit,
     onImportInboxSms: () -> Unit,
+    onSaveBackup: () -> Unit,
+    onShareBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
     onSaveFeeBracket: (FeeBracketEntity) -> Unit,
     onDeleteFeeBracket: (Long) -> Unit,
     onResetFeeBrackets: () -> Unit,
@@ -88,7 +94,7 @@ fun SettingsScreen(
         ) {
             item {
                 Text(
-                    text = "Paramètres & Tabilao Sarany",
+                    text = "Paramètres & Tahiry",
                     style = MaterialTheme.typography.headlineSmall
                 )
             }
@@ -114,7 +120,7 @@ fun SettingsScreen(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Famakiana SMS MVola ho azy",
+                                    text = "Famakiana SMS ho azy (MVola / Orange / Airtel)",
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
@@ -159,6 +165,82 @@ fun SettingsScreen(
                 }
             }
 
+            // Backup & Restore card for switching phones
+            item {
+                ElevatedCard(
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Backup,
+                                contentDescription = stringResource(R.string.desc_backup_save),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Tahiry & Famindrana Finday",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = "Tahirizo ho rakitra ny angona rehetra (${uiState.allTransactionsCount} fifanakalozana + tabilao sarany) raha hiova finday na hametraka APK vaovao.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onSaveBackup,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("backup_save_button")
+                            ) {
+                                Icon(Icons.Filled.Backup, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Tahirizo", maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = onShareBackup,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("backup_share_button")
+                            ) {
+                                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Zarao", maxLines = 1)
+                            }
+                        }
+
+                        FilledTonalButton(
+                            onClick = onRestoreBackup,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("backup_restore_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Restore,
+                                contentDescription = stringResource(R.string.desc_backup_restore),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Hampiditra Tahiry efa misy (.json)")
+                        }
+                    }
+                }
+            }
+
             // Profit Formulas Card
             item {
                 Surface(
@@ -175,15 +257,19 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "• Dépôt: Tombony (M) = K - L - Frais (J) + Bonus (I)",
+                            text = "• Dépôt misy Frais (J > 0): M = K - L - J + I",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = "• Retrait: K = 0, L = 0, J = 0 → Tombony (M) = Bonus (I)",
+                            text = "• Dépôt tsy misy Frais (J = 0): tsy miasa ny tabilao → M = Bonus (I)",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = "• Fahana: K = 0, L = 0 → Tombony (M) = Bonus (I) - Frais (J)",
+                            text = "• Retrait & Faktiora: K = 0, L = 0, J = 0 → M = Bonus / Commission (I)",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = "• Fahana: MVola & Airtel M = I - J • Orange M = 4% × Vola H",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -256,7 +342,6 @@ fun SettingsScreen(
                 }
             }
 
-            // Table header for brackets
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,

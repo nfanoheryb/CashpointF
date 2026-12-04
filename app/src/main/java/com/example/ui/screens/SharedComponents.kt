@@ -13,17 +13,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,18 +50,54 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.local.MvolaTransactionEntity
+import com.example.data.local.OperatorType
 import com.example.data.local.TransactionType
 import com.example.data.parser.MvolaSmsParser
 import com.example.ui.model.Formatters
+import com.example.ui.theme.AirtelBrand
+import com.example.ui.theme.AirtelBrandTint
 import com.example.ui.theme.DepotEmerald
 import com.example.ui.theme.DepotEmeraldTint
+import com.example.ui.theme.FacturePurple
+import com.example.ui.theme.FacturePurpleTint
 import com.example.ui.theme.FahanaBlue
 import com.example.ui.theme.FahanaBlueTint
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MvolaGreen
+import com.example.ui.theme.MvolaGreenTint
+import com.example.ui.theme.OrangeBrand
+import com.example.ui.theme.OrangeBrandTint
 import com.example.ui.theme.RetraitAmber
 import com.example.ui.theme.RetraitAmberTint
+
+@Composable
+fun OperatorBadge(
+    operator: OperatorType,
+    modifier: Modifier = Modifier
+) {
+    val (bg, fg) = when (operator) {
+        OperatorType.MVOLA -> MvolaGreenTint to MvolaGreen
+        OperatorType.ORANGE_MONEY -> OrangeBrandTint to OrangeBrand
+        OperatorType.AIRTEL_MONEY -> AirtelBrandTint to AirtelBrand
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = operator.shortLabel,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = fg
+        )
+    }
+}
 
 @Composable
 fun TypeBadge(
@@ -68,6 +108,7 @@ fun TypeBadge(
         TransactionType.DEPOT -> DepotEmeraldTint to DepotEmerald
         TransactionType.RETRAIT -> RetraitAmberTint to RetraitAmber
         TransactionType.FAHANA -> FahanaBlueTint to FahanaBlue
+        TransactionType.FACTURE -> FacturePurpleTint to FacturePurple
     }
     Box(
         modifier = modifier
@@ -122,7 +163,7 @@ fun PasteSmsDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Coller SMS MVola",
+                text = "Coller SMS",
                 style = MaterialTheme.typography.titleLarge
             )
         },
@@ -131,7 +172,7 @@ fun PasteSmsDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Apetaho eto ny SMS MVola iray na maromaro (Dépôt, Retrait, na Fahana). Ho vakiana sy kajina ho azy ny antsipiriany.",
+                    text = "Apetaho eto ny SMS MVola, Orange Money, na Airtel Money iray na maromaro.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -163,9 +204,9 @@ fun PasteSmsDialog(
                         .fillMaxWidth()
                         .height(160.dp)
                         .testTag("paste_sms_input"),
-                    label = { Text("Soratra SMS MVola") },
+                    label = { Text("Soratra SMS (MVola / Orange / Airtel)") },
                     placeholder = {
-                        Text("Ohatra: Vous avez credite JEAN HONORE (0340328503) de 31 300 Ar...")
+                        Text("Apetaho eto ny SMS iray na maromaro...")
                     }
                 )
 
@@ -176,9 +217,9 @@ fun PasteSmsDialog(
                         MaterialTheme.colorScheme.error
                     }
                     val statusText = if (previewCount > 0) {
-                        "SMS MVola voafantatra: $previewCount"
+                        "SMS voafantatra: $previewCount"
                     } else {
-                        "Tsy mbola ahitana endrika SMS MVola azo vakiana"
+                        "Tsy mbola ahitana endrika SMS azo vakiana"
                     }
                     Text(
                         text = statusText,
@@ -210,6 +251,119 @@ fun PasteSmsDialog(
 }
 
 @Composable
+fun ValidateDepotDialog(
+    transaction: MvolaTransactionEntity,
+    onPreview: (MvolaTransactionEntity, Long) -> MvolaTransactionEntity,
+    onConfirm: (MvolaTransactionEntity, Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var hasFrais by remember(transaction.id) { mutableStateOf(transaction.fraisJ > 0L) }
+    var fraisText by remember(transaction.id) {
+        mutableStateOf(if (transaction.fraisJ > 0L) transaction.fraisJ.toString() else "")
+    }
+    val parsedFrais = if (hasFrais) (fraisText.toLongOrNull() ?: 0L) else 0L
+    val previewTx = remember(transaction, parsedFrais) {
+        onPreview(transaction, parsedFrais)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text("Hamarino Dépôt ${transaction.operator.shortLabel}")
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "${transaction.name} • ${transaction.phoneNumber}\nVola (H): ${Formatters.formatAr(transaction.amountH)} • Bonus (I): ${Formatters.formatAr(transaction.bonusI)}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !hasFrais,
+                        onClick = { hasFrais = false },
+                        label = { Text("Tsisy sarany (J=0)") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("validate_no_frais_chip")
+                    )
+                    FilterChip(
+                        selected = hasFrais,
+                        onClick = { hasFrais = true },
+                        label = { Text("Nisy sarany (J)") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("validate_with_frais_chip")
+                    )
+                }
+
+                if (hasFrais) {
+                    OutlinedTextField(
+                        value = fraisText,
+                        onValueChange = { fraisText = it.filter(Char::isDigit) },
+                        label = { Text("Vidiny mandefa / Frais J (Ar)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("validate_frais_input")
+                    )
+                }
+
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (parsedFrais > 0L) {
+                            DetailRow("Mandefa/maka (K)", Formatters.formatAr(previewTx.mandefaSyMakaK))
+                            DetailRow("Vidiny maka (L)", Formatters.formatAr(previewTx.vidinyMakaL))
+                            DetailRow("Frais (J)", Formatters.formatAr(previewTx.fraisJ))
+                            DetailRow("Bonus (I)", Formatters.formatAr(previewTx.bonusI))
+                        } else {
+                            Text(
+                                text = "Tsisy J (0 Ar) → Tsy miasa ny tabilao, ny Bonus (I) no azo.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        DetailRow("Tombony (M)", Formatters.formatAr(previewTx.tombonyM), highlight = true)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(transaction, parsedFrais) },
+                enabled = !hasFrais || (fraisText.toLongOrNull() ?: 0L) > 0L,
+                modifier = Modifier.testTag("confirm_validate_depot_button")
+            ) {
+                Text("Hamarino")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Aoka ihany")
+            }
+        }
+    )
+}
+
+@Composable
 fun ExportCsvDialog(
     transactionCount: Int,
     onSaveToDevice: () -> Unit,
@@ -234,7 +388,7 @@ fun ExportCsvDialog(
                 Button(
                     onClick = {
                         onDismiss()
-                        onSaveToFileSafe(onSaveToDevice)
+                        onSaveToDevice()
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -268,13 +422,12 @@ fun ExportCsvDialog(
     )
 }
 
-private inline fun onSaveToFileSafe(action: () -> Unit) = action()
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionDetailSheet(
     transaction: MvolaTransactionEntity,
     onDismiss: () -> Unit,
+    onRequestValidate: (MvolaTransactionEntity) -> Unit,
     onDelete: (Long) -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -293,15 +446,10 @@ fun TransactionDetailSheet(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    OperatorBadge(operator = transaction.operator)
                     TypeBadge(type = transaction.type)
-                    Text(
-                        text = "Ref: ${transaction.refId}",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = JetBrainsMonoFontFamily
-                        )
-                    )
                 }
                 MonoAmountText(
                     amount = transaction.tombonyM,
@@ -315,10 +463,32 @@ fun TransactionDetailSheet(
                 style = MaterialTheme.typography.headlineSmall
             )
             Text(
-                text = "${transaction.phoneNumber} • ${transaction.dateText} tamin'ny ${transaction.timeText}",
+                text = "${transaction.phoneNumber} • ${transaction.dateText} ${transaction.timeText} • Ref ${transaction.refId}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            if (transaction.type == TransactionType.DEPOT) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onRequestValidate(transaction)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("detail_validate_depot_button")
+                ) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (transaction.needsValidation) {
+                            "Hamarino ity Dépôt ity (Frais J)"
+                        } else {
+                            "Hanova ny Frais (J) sy kajy"
+                        }
+                    )
+                }
+            }
 
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -336,9 +506,13 @@ fun TransactionDetailSheet(
                     DetailRow("Vidiny maka (L)", Formatters.formatAr(transaction.vidinyMakaL))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     val formulaText = when (transaction.type) {
-                        TransactionType.DEPOT ->
+                        TransactionType.DEPOT -> if (transaction.fraisJ > 0L) {
                             "K (${Formatters.formatNumber(transaction.mandefaSyMakaK)}) - L (${Formatters.formatNumber(transaction.vidinyMakaL)}) - J (${Formatters.formatNumber(transaction.fraisJ)}) + I (${Formatters.formatNumber(transaction.bonusI)})"
-                        TransactionType.RETRAIT ->
+                        } else {
+                            "Tsisy J (0) → Bonus (I) = ${Formatters.formatNumber(transaction.bonusI)}"
+                        }
+                        TransactionType.RETRAIT,
+                        TransactionType.FACTURE ->
                             "Bonus (I) = ${Formatters.formatNumber(transaction.bonusI)}"
                         TransactionType.FAHANA ->
                             "I (${Formatters.formatNumber(transaction.bonusI)}) - J (${Formatters.formatNumber(transaction.fraisJ)})"

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,12 +33,13 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MarkEmailRead
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -68,6 +70,8 @@ import com.example.ui.model.Formatters
 import com.example.ui.model.PeriodMode
 import com.example.ui.theme.DepotEmerald
 import com.example.ui.theme.DepotEmeraldTint
+import com.example.ui.theme.FacturePurple
+import com.example.ui.theme.FacturePurpleTint
 import com.example.ui.theme.FahanaBlue
 import com.example.ui.theme.FahanaBlueTint
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -75,12 +79,14 @@ import com.example.ui.theme.RetraitAmber
 import com.example.ui.theme.RetraitAmberTint
 import com.example.ui.viewmodel.CashPointUiState
 import com.example.ui.viewmodel.DashboardMetrics
+import com.example.ui.viewmodel.OperatorFilter
 
 @Composable
 fun DashboardScreen(
     uiState: CashPointUiState,
     hasSmsPermissions: Boolean,
     onRequestSmsPermissions: () -> Unit,
+    onSelectOperatorFilter: (OperatorFilter) -> Unit,
     onSelectPeriodMode: (PeriodMode) -> Unit,
     onStepPeriod: (Int) -> Unit,
     onResetPeriod: () -> Unit,
@@ -88,6 +94,8 @@ fun DashboardScreen(
     onImportInboxSms: () -> Unit,
     onOpenExportDialog: () -> Unit,
     onOpenLedger: () -> Unit,
+    onOpenPendingValidationQueue: () -> Unit,
+    onValidateFirstPending: (MvolaTransactionEntity) -> Unit,
     onSelectTransaction: (MvolaTransactionEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -110,6 +118,21 @@ fun DashboardScreen(
             }
 
             item {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(OperatorFilter.entries) { filter ->
+                        FilterChip(
+                            selected = uiState.dashboardOperatorFilter == filter,
+                            onClick = { onSelectOperatorFilter(filter) },
+                            label = { Text(filter.label) },
+                            modifier = Modifier.testTag("dashboard_operator_${filter.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            item {
                 PeriodSelectorBar(
                     periodMode = uiState.periodMode,
                     periodOffset = uiState.periodOffset,
@@ -118,6 +141,18 @@ fun DashboardScreen(
                     onStepPeriod = onStepPeriod,
                     onResetPeriod = onResetPeriod
                 )
+            }
+
+            if (uiState.pendingValidationTransactions.isNotEmpty()) {
+                item {
+                    PendingValidationBanner(
+                        pendingCount = uiState.pendingValidationTransactions.size,
+                        onValidateNext = {
+                            onValidateFirstPending(uiState.pendingValidationTransactions.first())
+                        },
+                        onViewPendingInLedger = onOpenPendingValidationQueue
+                    )
+                }
             }
 
             item {
@@ -129,7 +164,7 @@ fun DashboardScreen(
             }
 
             item {
-                CategoryBreakdownRow(metrics = uiState.metrics)
+                CategoryBreakdownGrid(metrics = uiState.metrics)
             }
 
             item {
@@ -212,7 +247,7 @@ private fun BrandTopHeader(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Fitantanana SMS MVola",
+                text = "MVola • Orange Money • Airtel Money",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -249,6 +284,61 @@ private fun BrandTopHeader(
 }
 
 @Composable
+private fun PendingValidationBanner(
+    pendingCount: Int,
+    onValidateNext: () -> Unit,
+    onViewPendingInLedger: () -> Unit
+) {
+    Surface(
+        color = RetraitAmberTint,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.VerifiedUser,
+                    contentDescription = null,
+                    tint = RetraitAmber
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Dépôt Orange / Airtel miandry fanamarinana ($pendingCount)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color(0xFF4A2500)
+                    )
+                    Text(
+                        text = "Hamarino tsirairay raha nisy sarany (J) na tsia alohan'ny firavana.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF6A3800)
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onValidateNext,
+                    modifier = Modifier.testTag("banner_validate_next_button")
+                ) {
+                    Text("Hamarino izao")
+                }
+                TextButton(
+                    onClick = onViewPendingInLedger,
+                    modifier = Modifier.testTag("banner_view_pending_button")
+                ) {
+                    Text("Hijery rehetra")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PeriodSelectorBar(
     periodMode: PeriodMode,
     periodOffset: Int,
@@ -258,11 +348,11 @@ private fun PeriodSelectorBar(
     onResetPeriod: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
+        LazyRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            PeriodMode.entries.forEach { mode ->
+            items(PeriodMode.entries) { mode ->
                 FilterChip(
                     selected = periodMode == mode,
                     onClick = { onSelectPeriodMode(mode) },
@@ -273,9 +363,7 @@ private fun PeriodSelectorBar(
                             maxLines = 1
                         )
                     },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("period_chip_${mode.name.lowercase()}")
+                    modifier = Modifier.testTag("period_chip_${mode.name.lowercase()}")
                 )
             }
         }
@@ -319,7 +407,7 @@ private fun PeriodSelectorBar(
                     )
                     if (periodOffset != 0) {
                         Text(
-                            text = "Tsindrio raha hiverina androany",
+                            text = "Tsindrio raha hiverina ankehitriny",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -498,7 +586,6 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
                 }
             }
 
-            // Dual split percentage bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -594,38 +681,54 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
 }
 
 @Composable
-private fun CategoryBreakdownRow(metrics: DashboardMetrics) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        CategoryMiniCard(
-            title = "Dépôt",
-            amount = metrics.totalDepot,
-            count = metrics.depotCount,
-            icon = Icons.Filled.ArrowUpward,
-            accentColor = DepotEmerald,
-            tintColor = DepotEmeraldTint,
-            modifier = Modifier.weight(1f)
-        )
-        CategoryMiniCard(
-            title = "Retrait",
-            amount = metrics.totalRetrait,
-            count = metrics.retraitCount,
-            icon = Icons.Filled.ArrowDownward,
-            accentColor = RetraitAmber,
-            tintColor = RetraitAmberTint,
-            modifier = Modifier.weight(1f)
-        )
-        CategoryMiniCard(
-            title = "Fahana",
-            amount = metrics.totalFahana,
-            count = metrics.fahanaCount,
-            icon = Icons.Filled.Bolt,
-            accentColor = FahanaBlue,
-            tintColor = FahanaBlueTint,
-            modifier = Modifier.weight(1f)
-        )
+private fun CategoryBreakdownGrid(metrics: DashboardMetrics) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CategoryMiniCard(
+                title = "Dépôt",
+                amount = metrics.totalDepot,
+                count = metrics.depotCount,
+                icon = Icons.Filled.ArrowUpward,
+                accentColor = DepotEmerald,
+                tintColor = DepotEmeraldTint,
+                modifier = Modifier.weight(1f)
+            )
+            CategoryMiniCard(
+                title = "Retrait",
+                amount = metrics.totalRetrait,
+                count = metrics.retraitCount,
+                icon = Icons.Filled.ArrowDownward,
+                accentColor = RetraitAmber,
+                tintColor = RetraitAmberTint,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CategoryMiniCard(
+                title = "Fahana",
+                amount = metrics.totalFahana,
+                count = metrics.fahanaCount,
+                icon = Icons.Filled.Bolt,
+                accentColor = FahanaBlue,
+                tintColor = FahanaBlueTint,
+                modifier = Modifier.weight(1f)
+            )
+            CategoryMiniCard(
+                title = "Faktiora",
+                amount = metrics.totalFacture,
+                count = metrics.factureCount,
+                icon = Icons.Filled.Receipt,
+                accentColor = FacturePurple,
+                tintColor = FacturePurpleTint,
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }
 
@@ -674,7 +777,7 @@ private fun CategoryMiniCard(
                 )
             }
             Text(
-                text = Formatters.formatNumber(amount),
+                text = Formatters.formatAr(amount),
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = JetBrainsMonoFontFamily,
                     fontWeight = FontWeight.Bold
@@ -683,7 +786,7 @@ private fun CategoryMiniCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "$count isa • Ar",
+                text = "$count isa",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -769,11 +872,11 @@ private fun EmptyPeriodCard(
                 modifier = Modifier.size(34.dp)
             )
             Text(
-                text = "Tsy mbola misy SMS MVola voatahiry amin'ity vanim-potoana ity",
+                text = "Tsy mbola misy SMS voatahiry amin'ity vanim-potoana ity",
                 style = MaterialTheme.typography.titleSmall
             )
             Text(
-                text = "Rehefa tonga ny SMS MVola vaovao dia ho voavakiny ho azy, na azonao atao koa ny maka SMS taloha na mampiasa \"Coller SMS\".",
+                text = "Rehefa tonga ny SMS MVola, Orange Money, na Airtel Money dia voavakiny ho azy, na ampidiro amin'ny \"Coller SMS\".",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -814,18 +917,33 @@ private fun CompactTransactionRowCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    OperatorBadge(operator = tx.operator)
                     TypeBadge(type = tx.type)
-                    Text(
-                        text = tx.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (tx.needsValidation) {
+                        Surface(
+                            color = RetraitAmberTint,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = "Hamarino",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = RetraitAmber,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
                 Text(
-                    text = "${tx.phoneNumber} • ${tx.dateText} ${tx.timeText} • Ref ${tx.refId}",
+                    text = tx.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${tx.phoneNumber} • ${tx.dateText} ${tx.timeText}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

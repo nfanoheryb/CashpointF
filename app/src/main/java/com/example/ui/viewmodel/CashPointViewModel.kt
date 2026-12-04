@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.export.CsvExporter
 import com.example.data.local.FeeBracketEntity
 import com.example.data.local.MvolaTransactionEntity
+import com.example.data.local.OperatorType
 import com.example.data.local.TransactionType
+import com.example.data.parser.ProfitCalculator
 import com.example.data.repository.CashPointRepository
 import com.example.ui.model.Formatters
 import com.example.ui.model.PeriodMode
@@ -19,11 +21,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+enum class OperatorFilter(val label: String) {
+    ALL("Rehetra"),
+    MVOLA("MVola"),
+    ORANGE_MONEY("Orange"),
+    AIRTEL_MONEY("Airtel")
+}
+
 enum class TypeFilter(val label: String) {
     ALL("Rehetra"),
     DEPOT("Dépôt"),
     RETRAIT("Retrait"),
-    FAHANA("Fahana")
+    FAHANA("Fahana"),
+    FACTURE("Faktiora"),
+    PENDING_VALIDATION("Mila fanamarinana")
 }
 
 enum class LedgerViewMode(val label: String) {
@@ -39,6 +50,8 @@ data class DashboardMetrics(
     val retraitCount: Int = 0,
     val totalFahana: Long = 0L,
     val fahanaCount: Int = 0,
+    val totalFacture: Long = 0L,
+    val factureCount: Int = 0,
     val totalProfit: Long = 0L,
     val totalBonus: Long = 0L,
     val totalFrais: Long = 0L,
@@ -52,10 +65,13 @@ data class DashboardMetrics(
 data class CashPointUiState(
     val periodMode: PeriodMode = PeriodMode.DAILY,
     val periodOffset: Int = 0,
+    val dashboardOperatorFilter: OperatorFilter = OperatorFilter.ALL,
     val metrics: DashboardMetrics = DashboardMetrics(),
     val periodTransactions: List<MvolaTransactionEntity> = emptyList(),
+    val pendingValidationTransactions: List<MvolaTransactionEntity> = emptyList(),
     val allTransactionsCount: Int = 0,
     val searchQuery: String = "",
+    val ledgerOperatorFilter: OperatorFilter = OperatorFilter.ALL,
     val typeFilter: TypeFilter = TypeFilter.ALL,
     val ledgerViewMode: LedgerViewMode = LedgerViewMode.TABLE,
     val filteredTransactions: List<MvolaTransactionEntity> = emptyList(),
@@ -67,7 +83,9 @@ data class CashPointUiState(
 private data class FilterState(
     val periodMode: PeriodMode = PeriodMode.DAILY,
     val periodOffset: Int = 0,
+    val dashboardOperatorFilter: OperatorFilter = OperatorFilter.ALL,
     val searchQuery: String = "",
+    val ledgerOperatorFilter: OperatorFilter = OperatorFilter.ALL,
     val typeFilter: TypeFilter = TypeFilter.ALL,
     val ledgerViewMode: LedgerViewMode = LedgerViewMode.TABLE,
     val isImporting: Boolean = false,
@@ -92,35 +110,49 @@ class CashPointViewModel(
         filterState
     ) { transactions, brackets, filters ->
         val (startMillis, endMillis) = Formatters.periodBounds(filters.periodMode, filters.periodOffset)
-        val periodTx = transactions.filter { it.timestampMillis in startMillis until endMillis }
+        val periodTx = transactions.filter { tx ->
+            tx.timestampMillis in startMillis until endMillis &&
+                matchesOperator(tx, filters.dashboardOperatorFilter)
+        }
+        val operatorScopedAll = transactions.filter { matchesOperator(it, filters.dashboardOperatorFilter) }
         val metrics = computeMetrics(
             periodLabel = Formatters.periodDisplayLabel(filters.periodMode, filters.periodOffset),
             periodTransactions = periodTx,
-            allTransactions = transactions
+            allOperatorTransactions = operatorScopedAll
         )
+
+        val pendingList = transactions.filter { it.needsValidation }
 
         val query = filters.searchQuery.trim().lowercase()
         val filtered = transactions.filter { tx ->
+            val matchesOp = matchesOperator(tx, filters.ledgerOperatorFilter)
             val matchesType = when (filters.typeFilter) {
                 TypeFilter.ALL -> true
                 TypeFilter.DEPOT -> tx.type == TransactionType.DEPOT
                 TypeFilter.RETRAIT -> tx.type == TransactionType.RETRAIT
                 TypeFilter.FAHANA -> tx.type == TransactionType.FAHANA
+                TypeFilter.FACTURE -> tx.type == TransactionType.FACTURE
+                TypeFilter.PENDING_VALIDATION -> tx.needsValidation
             }
             val matchesQuery = query.isEmpty() ||
                 tx.name.lowercase().contains(query) ||
                 tx.phoneNumber.lowercase().contains(query) ||
-                tx.refId.lowercase().contains(query)
-            matchesType && matchesQuery
+                tx.refId.lowercase().contains(query) ||
+                tx.operator.label.lowercase().contains(query) ||
+                tx.rawSms.lowercase().contains(query)
+            matchesOp && matchesType && matchesQuery
         }
 
         CashPointUiState(
             periodMode = filters.periodMode,
             periodOffset = filters.periodOffset,
+            dashboardOperatorFilter = filters.dashboardOperatorFilter,
             metrics = metrics,
             periodTransactions = periodTx,
+            pendingValidationTransactions = pendingList,
             allTransactionsCount = transactions.size,
             searchQuery = filters.searchQuery,
+            ledgerOperatorFilter = filters.ledgerOperatorFilter,
             typeFilter = filters.typeFilter,
             ledgerViewMode = filters.ledgerViewMode,
             filteredTransactions = filtered,
@@ -134,10 +166,19 @@ class CashPointViewModel(
         initialValue = CashPointUiState()
     )
 
+    private fun matchesOperator(tx: MvolaTransactionEntity, filter: OperatorFilter): Boolean {
+        return when (filter) {
+            OperatorFilter.ALL -> true
+            OperatorFilter.MVOLA -> tx.operator == OperatorType.MVOLA
+            OperatorFilter.ORANGE_MONEY -> tx.operator == OperatorType.ORANGE_MONEY
+            OperatorFilter.AIRTEL_MONEY -> tx.operator == OperatorType.AIRTEL_MONEY
+        }
+    }
+
     private fun computeMetrics(
         periodLabel: String,
         periodTransactions: List<MvolaTransactionEntity>,
-        allTransactions: List<MvolaTransactionEntity>
+        allOperatorTransactions: List<MvolaTransactionEntity>
     ): DashboardMetrics {
         var totalDepot = 0L
         var depotCount = 0
@@ -145,6 +186,8 @@ class CashPointViewModel(
         var retraitCount = 0
         var totalFahana = 0L
         var fahanaCount = 0
+        var totalFacture = 0L
+        var factureCount = 0
         var totalProfit = 0L
         var totalBonus = 0L
         var totalFrais = 0L
@@ -162,6 +205,10 @@ class CashPointViewModel(
                 TransactionType.FAHANA -> {
                     totalFahana += tx.amountH
                     fahanaCount++
+                }
+                TransactionType.FACTURE -> {
+                    totalFacture += tx.amountH
+                    factureCount++
                 }
             }
             totalProfit += tx.tombonyM
@@ -187,7 +234,7 @@ class CashPointViewModel(
             comparisonSummary = "Tsy mbola misy Dépôt na Retrait amin'ity vanim-potoana ity"
         }
 
-        val latestSolde = periodTransactions.firstOrNull()?.solde ?: allTransactions.firstOrNull()?.solde
+        val latestSolde = periodTransactions.firstOrNull()?.solde ?: allOperatorTransactions.firstOrNull()?.solde
 
         return DashboardMetrics(
             periodLabel = periodLabel,
@@ -197,6 +244,8 @@ class CashPointViewModel(
             retraitCount = retraitCount,
             totalFahana = totalFahana,
             fahanaCount = fahanaCount,
+            totalFacture = totalFacture,
+            factureCount = factureCount,
             totalProfit = totalProfit,
             totalBonus = totalBonus,
             totalFrais = totalFrais,
@@ -220,6 +269,14 @@ class CashPointViewModel(
         filterState.update { it.copy(periodOffset = 0) }
     }
 
+    fun setDashboardOperatorFilter(filter: OperatorFilter) {
+        filterState.update { it.copy(dashboardOperatorFilter = filter) }
+    }
+
+    fun setLedgerOperatorFilter(filter: OperatorFilter) {
+        filterState.update { it.copy(ledgerOperatorFilter = filter) }
+    }
+
     fun setSearchQuery(query: String) {
         filterState.update { it.copy(searchQuery = query) }
     }
@@ -232,12 +289,25 @@ class CashPointViewModel(
         filterState.update { it.copy(ledgerViewMode = mode) }
     }
 
+    fun previewDepotValidation(tx: MvolaTransactionEntity, fraisJ: Long): MvolaTransactionEntity {
+        return ProfitCalculator.validateDepot(tx, fraisJ, uiState.value.feeBrackets)
+    }
+
+    fun validateDepotTransaction(tx: MvolaTransactionEntity, fraisJ: Long) {
+        viewModelScope.launch {
+            repository.validateDepotTransaction(tx, fraisJ)
+            filterState.update {
+                it.copy(statusMessage = "Voamarina ny Dépôt ${tx.operator.shortLabel} (${tx.refId}).")
+            }
+        }
+    }
+
     fun ingestPastedSms(rawText: String) {
         viewModelScope.launch {
             val summary = repository.ingestPastedText(rawText)
             val msg = when {
                 summary.parsedCount == 0 ->
-                    "Tsy nahitana endrika SMS MVola azo vakiana. Hamarino ny soratra napetaka."
+                    "Tsy nahitana endrika SMS MVola, Orange Money, na Airtel Money azo vakiana."
                 summary.insertedCount == 0 ->
                     "Efa voatahiry teo aloha ny Ref rehetra (${summary.duplicateCount} mitovy)."
                 summary.duplicateCount > 0 ->
@@ -256,13 +326,13 @@ class CashPointViewModel(
                 val summary = repository.ingestSmsMessages(messages)
                 val msg = when {
                     summary.parsedCount == 0 ->
-                        "Tsy nahitana SMS MVola tao anaty boîte SMS."
+                        "Tsy nahitana SMS MVola, Orange, na Airtel tao anaty boîte SMS."
                     summary.insertedCount == 0 ->
-                        "Efa ao daholo ny SMS MVola rehetra (${summary.duplicateCount} Ref mitovy)."
+                        "Efa ao daholo ny SMS rehetra (${summary.duplicateCount} Ref mitovy)."
                     summary.duplicateCount > 0 ->
                         "SMS vaovao ${summary.insertedCount} nampidirina (${summary.duplicateCount} efa tao)."
                     else ->
-                        "SMS MVola ${summary.insertedCount} nampidirina avy ao amin'ny boîte SMS!"
+                        "SMS vaovao ${summary.insertedCount} nampidirina avy ao amin'ny boîte SMS!"
                 }
                 filterState.update { it.copy(isImporting = false, statusMessage = msg) }
             } catch (_: Exception) {
@@ -314,6 +384,20 @@ class CashPointViewModel(
             filterState.update {
                 it.copy(statusMessage = "Vita ny kajy vaovao ho an'ny Dépôt miisa $count.")
             }
+        }
+    }
+
+    suspend fun buildBackupJson(): String = repository.exportBackupJson()
+
+    fun restoreBackupJson(jsonText: String) {
+        viewModelScope.launch {
+            val summary = repository.importBackupJson(jsonText)
+            val msg = if (!summary.success) {
+                "Rakitra tahiry tsy mety na simba."
+            } else {
+                "Tahiry tafiditra: ${summary.insertedTransactions} vaovao (${summary.skippedDuplicates} efa tao), sokajy ${summary.restoredBrackets}."
+            }
+            filterState.update { it.copy(statusMessage = msg) }
         }
     }
 

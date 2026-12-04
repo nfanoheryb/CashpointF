@@ -12,6 +12,9 @@ interface MvolaDao {
     @Query("SELECT * FROM mvola_transactions ORDER BY timestampMillis DESC, id DESC")
     fun observeAllTransactions(): Flow<List<MvolaTransactionEntity>>
 
+    @Query("SELECT * FROM mvola_transactions ORDER BY timestampMillis DESC, id DESC")
+    suspend fun getAllTransactionsOnce(): List<MvolaTransactionEntity>
+
     @Query("SELECT * FROM mvola_transactions WHERE type = :type ORDER BY timestampMillis DESC, id DESC")
     suspend fun getTransactionsByTypeOnce(type: TransactionType): List<MvolaTransactionEntity>
 
@@ -20,6 +23,9 @@ interface MvolaDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTransactions(transactions: List<MvolaTransactionEntity>): List<Long>
+
+    @Update
+    suspend fun updateTransaction(transaction: MvolaTransactionEntity)
 
     @Update
     suspend fun updateTransactions(transactions: List<MvolaTransactionEntity>)

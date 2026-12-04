@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import com.example.data.backup.BackupCodec
 import com.example.data.local.DefaultFeeBrackets
 import com.example.data.local.FeeBracketEntity
 import com.example.data.local.MvolaDao
@@ -14,6 +15,13 @@ data class ImportSummary(
     val parsedCount: Int,
     val insertedCount: Int,
     val duplicateCount: Int
+)
+
+data class RestoreSummary(
+    val success: Boolean,
+    val insertedTransactions: Int,
+    val skippedDuplicates: Int,
+    val restoredBrackets: Int
 )
 
 class CashPointRepository(private val dao: MvolaDao) {
@@ -71,6 +79,13 @@ class CashPointRepository(private val dao: MvolaDao) {
         )
     }
 
+    suspend fun validateDepotTransaction(transaction: MvolaTransactionEntity, fraisJ: Long) {
+        ensureDefaultFeeBrackets()
+        val brackets = dao.getFeeBracketsOnce()
+        val validated = ProfitCalculator.validateDepot(transaction, fraisJ, brackets)
+        dao.updateTransaction(validated)
+    }
+
     suspend fun deleteTransaction(id: Long) {
         dao.deleteTransactionById(id)
     }
@@ -99,5 +114,38 @@ class CashPointRepository(private val dao: MvolaDao) {
         val updated = depots.map { ProfitCalculator.recalculateDepot(it, brackets) }
         dao.updateTransactions(updated)
         return updated.size
+    }
+
+    suspend fun exportBackupJson(): String {
+        ensureDefaultFeeBrackets()
+        val transactions = dao.getAllTransactionsOnce()
+        val brackets = dao.getFeeBracketsOnce()
+        return BackupCodec.encode(transactions, brackets)
+    }
+
+    suspend fun importBackupJson(jsonText: String): RestoreSummary {
+        val payload = BackupCodec.decode(jsonText)
+            ?: return RestoreSummary(success = false, insertedTransactions = 0, skippedDuplicates = 0, restoredBrackets = 0)
+
+        var restoredBrackets = 0
+        if (payload.feeBrackets.isNotEmpty()) {
+            dao.deleteAllFeeBrackets()
+            dao.insertFeeBrackets(payload.feeBrackets)
+            restoredBrackets = payload.feeBrackets.size
+        }
+
+        val rowIds = if (payload.transactions.isNotEmpty()) {
+            dao.insertTransactions(payload.transactions)
+        } else {
+            emptyList()
+        }
+        val inserted = rowIds.count { it != -1L }
+        val duplicates = rowIds.size - inserted
+        return RestoreSummary(
+            success = true,
+            insertedTransactions = inserted,
+            skippedDuplicates = duplicates,
+            restoredBrackets = restoredBrackets
+        )
     }
 }

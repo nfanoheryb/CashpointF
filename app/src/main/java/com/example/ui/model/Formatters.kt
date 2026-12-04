@@ -10,7 +10,8 @@ import java.util.Locale
 enum class PeriodMode(val label: String) {
     DAILY("Isan'andro"),
     WEEKLY("Isan-kerinandro"),
-    MONTHLY("Isan-bolana")
+    MONTHLY("Isan-bolana"),
+    YEARLY("Isan-taona")
 }
 
 object Formatters {
@@ -55,6 +56,14 @@ object Formatters {
                 end.timeInMillis = start.timeInMillis
                 end.add(Calendar.MONTH, 1)
             }
+
+            PeriodMode.YEARLY -> {
+                start.set(Calendar.MONTH, Calendar.JANUARY)
+                start.set(Calendar.DAY_OF_MONTH, 1)
+                start.add(Calendar.YEAR, offset)
+                end.timeInMillis = start.timeInMillis
+                end.add(Calendar.YEAR, 1)
+            }
         }
         return start.timeInMillis to end.timeInMillis
     }
@@ -87,6 +96,12 @@ object Formatters {
                 val monthName = malagasyMonths[cal.get(Calendar.MONTH)]
                 val year = cal.get(Calendar.YEAR)
                 "$monthName $year"
+            }
+
+            PeriodMode.YEARLY -> {
+                val cal = Calendar.getInstance().apply { timeInMillis = startMillis }
+                val year = cal.get(Calendar.YEAR)
+                if (offset == 0) "Taona $year (Ity taona ity)" else "Taona $year"
             }
         }
     }
