@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.SouthWest
+import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -43,6 +45,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +80,10 @@ import com.example.ui.theme.FahanaBlueTint
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.RetraitAmber
 import com.example.ui.theme.RetraitAmberTint
+import com.example.ui.theme.TransferInTeal
+import com.example.ui.theme.TransferInTealTint
+import com.example.ui.theme.TransferOutRose
+import com.example.ui.theme.TransferOutRoseTint
 import com.example.ui.viewmodel.CashPointUiState
 import com.example.ui.viewmodel.DashboardMetrics
 import com.example.ui.viewmodel.OperatorFilter
@@ -161,6 +168,10 @@ fun DashboardScreen(
 
             item {
                 DepotVsRetraitComparisonCard(metrics = uiState.metrics)
+            }
+
+            item {
+                MoneyFlowCard(metrics = uiState.metrics)
             }
 
             item {
@@ -456,7 +467,7 @@ private fun HeroProfitCard(metrics: DashboardMetrics) {
                 ) {
                     Column {
                         Text(
-                            text = "Tombony Totaly (M)",
+                            text = "Tombony Totaly (M) • ${metrics.transactionCount} isa",
                             style = MaterialTheme.typography.labelLarge,
                             color = Color.White.copy(alpha = 0.85f)
                         )
@@ -641,6 +652,12 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
                         amount = metrics.totalDepot,
                         style = MaterialTheme.typography.titleSmall
                     )
+                    Text(
+                        text = "${metrics.depotCount} isa",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DepotEmerald
+                    )
                 }
 
                 Column(
@@ -667,15 +684,128 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
                         amount = metrics.totalRetrait,
                         style = MaterialTheme.typography.titleSmall
                     )
+                    Text(
+                        text = "${metrics.retraitCount} isa",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = RetraitAmber
+                    )
                 }
             }
 
             Text(
-                text = metrics.comparisonSummary,
+                text = if (totalVolume > 0L) {
+                    "${metrics.comparisonSummary} • Fitambarany: ${Formatters.formatAr(totalVolume)} (${metrics.depotCount + metrics.retraitCount} isa)"
+                } else {
+                    metrics.comparisonSummary
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@Composable
+private fun MoneyFlowCard(metrics: DashboardMetrics) {
+    val netFlow = metrics.volaMiditraTotal - metrics.volaMivoakaTotal
+    ElevatedCard(
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Vola Miditra sy Mivoaka",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Surface(
+                    color = if (netFlow >= 0L) TransferInTealTint else TransferOutRoseTint,
+                    shape = RoundedCornerShape(50)
+                ) {
+                    val sign = if (netFlow > 0L) "+" else ""
+                    Text(
+                        text = "Elanelana: $sign${Formatters.formatAr(netFlow)}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = if (netFlow >= 0L) TransferInTeal else TransferOutRose,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    color = TransferInTealTint.copy(alpha = 0.65f),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Vola Miditra (${metrics.volaMiditraCount} isa)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = TransferInTeal
+                        )
+                        MonoAmountText(
+                            amount = metrics.volaMiditraTotal,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TransferInTeal
+                        )
+                        Text(
+                            text = "Retrait + Afindra Miditra",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Surface(
+                    color = TransferOutRoseTint.copy(alpha = 0.65f),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Vola Mivoaka (${metrics.volaMivoakaCount} isa)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = TransferOutRose
+                        )
+                        MonoAmountText(
+                            amount = metrics.volaMivoakaTotal,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TransferOutRose
+                        )
+                        Text(
+                            text = "Dépôt, Fahana, Faktiora, Afindra",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -726,6 +856,29 @@ private fun CategoryBreakdownGrid(metrics: DashboardMetrics) {
                 icon = Icons.Filled.Receipt,
                 accentColor = FacturePurple,
                 tintColor = FacturePurpleTint,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CategoryMiniCard(
+                title = "Afindra Miditra",
+                amount = metrics.totalTransfertMiditra,
+                count = metrics.transfertMiditraCount,
+                icon = Icons.Filled.SouthWest,
+                accentColor = TransferInTeal,
+                tintColor = TransferInTealTint,
+                modifier = Modifier.weight(1f)
+            )
+            CategoryMiniCard(
+                title = "Afindra Mivoaka",
+                amount = metrics.totalTransfertMivoaka,
+                count = metrics.transfertMivoakaCount,
+                icon = Icons.Filled.NorthEast,
+                accentColor = TransferOutRose,
+                tintColor = TransferOutRoseTint,
                 modifier = Modifier.weight(1f)
             )
         }

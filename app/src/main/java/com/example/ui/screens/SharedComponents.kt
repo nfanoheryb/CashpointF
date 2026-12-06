@@ -72,6 +72,10 @@ import com.example.ui.theme.OrangeBrand
 import com.example.ui.theme.OrangeBrandTint
 import com.example.ui.theme.RetraitAmber
 import com.example.ui.theme.RetraitAmberTint
+import com.example.ui.theme.TransferInTeal
+import com.example.ui.theme.TransferInTealTint
+import com.example.ui.theme.TransferOutRose
+import com.example.ui.theme.TransferOutRoseTint
 
 @Composable
 fun OperatorBadge(
@@ -109,6 +113,8 @@ fun TypeBadge(
         TransactionType.RETRAIT -> RetraitAmberTint to RetraitAmber
         TransactionType.FAHANA -> FahanaBlueTint to FahanaBlue
         TransactionType.FACTURE -> FacturePurpleTint to FacturePurple
+        TransactionType.TRANSFERT_MIDITRA -> TransferInTealTint to TransferInTeal
+        TransactionType.TRANSFERT_MIVOAKA -> TransferOutRoseTint to TransferOutRose
     }
     Box(
         modifier = modifier
@@ -511,10 +517,13 @@ fun TransactionDetailSheet(
                         } else {
                             "Tsisy J (0) → Bonus (I) = ${Formatters.formatNumber(transaction.bonusI)}"
                         }
-                        TransactionType.RETRAIT,
-                        TransactionType.FACTURE ->
+                        TransactionType.RETRAIT ->
                             "Bonus (I) = ${Formatters.formatNumber(transaction.bonusI)}"
-                        TransactionType.FAHANA ->
+                        TransactionType.FACTURE ->
+                            "I (${Formatters.formatNumber(transaction.bonusI)}) + J (${Formatters.formatNumber(transaction.fraisJ)})"
+                        TransactionType.FAHANA,
+                        TransactionType.TRANSFERT_MIDITRA,
+                        TransactionType.TRANSFERT_MIVOAKA ->
                             "I (${Formatters.formatNumber(transaction.bonusI)}) - J (${Formatters.formatNumber(transaction.fraisJ)})"
                     }
                     DetailRow("Kajy Tombony (M)", "$formulaText = ${Formatters.formatAr(transaction.tombonyM)}", highlight = true)

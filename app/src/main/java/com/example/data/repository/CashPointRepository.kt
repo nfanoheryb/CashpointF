@@ -1,7 +1,9 @@
 package com.example.data.repository
 
 import com.example.data.backup.BackupCodec
+import com.example.data.local.DefaultFactureBrackets
 import com.example.data.local.DefaultFeeBrackets
+import com.example.data.local.FactureBracketEntity
 import com.example.data.local.FeeBracketEntity
 import com.example.data.local.MvolaDao
 import com.example.data.local.MvolaTransactionEntity
@@ -28,10 +30,14 @@ class CashPointRepository(private val dao: MvolaDao) {
 
     val allTransactions: Flow<List<MvolaTransactionEntity>> = dao.observeAllTransactions()
     val feeBrackets: Flow<List<FeeBracketEntity>> = dao.observeFeeBrackets()
+    val factureBrackets: Flow<List<FactureBracketEntity>> = dao.observeFactureBrackets()
 
     suspend fun ensureDefaultFeeBrackets() {
         if (dao.countFeeBrackets() == 0) {
             dao.insertFeeBrackets(DefaultFeeBrackets.ALL)
+        }
+        if (dao.countFactureBrackets() == 0) {
+            dao.insertFactureBrackets(DefaultFactureBrackets.ALL)
         }
     }
 
@@ -42,7 +48,8 @@ class CashPointRepository(private val dao: MvolaDao) {
         ensureDefaultFeeBrackets()
         val parsed = MvolaSmsParser.parseSingle(rawSms, fallbackTimestampMillis) ?: return false
         val brackets = dao.getFeeBracketsOnce()
-        val entity = ProfitCalculator.calculate(parsed, brackets)
+        val factureTable = dao.getFactureBracketsOnce()
+        val entity = ProfitCalculator.calculate(parsed, brackets, factureTable)
         return dao.insertTransaction(entity) != -1L
     }
 
@@ -57,8 +64,8 @@ class CashPointRepository(private val dao: MvolaDao) {
 
     suspend fun ingestSmsMessages(messages: List<Pair<String, Long>>): ImportSummary {
         ensureDefaultFeeBrackets()
-        val parsedList = messages.mapNotNull { (body, timestamp) ->
-            MvolaSmsParser.parseSingle(body, timestamp)
+        val parsedList = messages.flatMap { (body, timestamp) ->
+            MvolaSmsParser.parseBatch(body, timestamp)
         }
         return insertParsedList(parsedList)
     }
@@ -68,7 +75,8 @@ class CashPointRepository(private val dao: MvolaDao) {
             return ImportSummary(parsedCount = 0, insertedCount = 0, duplicateCount = 0)
         }
         val brackets = dao.getFeeBracketsOnce()
-        val entities = parsedList.map { ProfitCalculator.calculate(it, brackets) }
+        val factureTable = dao.getFactureBracketsOnce()
+        val entities = parsedList.map { ProfitCalculator.calculate(it, brackets, factureTable) }
         val rowIds = dao.insertTransactions(entities)
         val inserted = rowIds.count { it != -1L }
         val duplicates = rowIds.size - inserted
@@ -116,11 +124,38 @@ class CashPointRepository(private val dao: MvolaDao) {
         return updated.size
     }
 
+    suspend fun saveFactureBracket(bracket: FactureBracketEntity) {
+        if (bracket.id == 0L) {
+            dao.insertFactureBracket(bracket)
+        } else {
+            dao.updateFactureBracket(bracket)
+        }
+    }
+
+    suspend fun deleteFactureBracket(id: Long) {
+        dao.deleteFactureBracketById(id)
+    }
+
+    suspend fun resetFactureBracketsToDefault() {
+        dao.deleteAllFactureBrackets()
+        dao.insertFactureBrackets(DefaultFactureBrackets.ALL)
+    }
+
+    suspend fun recalculateAllFactureProfits(): Int {
+        val factureTable = dao.getFactureBracketsOnce()
+        val factures = dao.getTransactionsByTypeOnce(TransactionType.FACTURE)
+        if (factures.isEmpty()) return 0
+        val updated = factures.map { ProfitCalculator.recalculateFacture(it, factureTable) }
+        dao.updateTransactions(updated)
+        return updated.size
+    }
+
     suspend fun exportBackupJson(): String {
         ensureDefaultFeeBrackets()
         val transactions = dao.getAllTransactionsOnce()
         val brackets = dao.getFeeBracketsOnce()
-        return BackupCodec.encode(transactions, brackets)
+        val factureTable = dao.getFactureBracketsOnce()
+        return BackupCodec.encode(transactions, brackets, factureTable)
     }
 
     suspend fun importBackupJson(jsonText: String): RestoreSummary {
@@ -131,7 +166,12 @@ class CashPointRepository(private val dao: MvolaDao) {
         if (payload.feeBrackets.isNotEmpty()) {
             dao.deleteAllFeeBrackets()
             dao.insertFeeBrackets(payload.feeBrackets)
-            restoredBrackets = payload.feeBrackets.size
+            restoredBrackets += payload.feeBrackets.size
+        }
+        if (payload.factureBrackets.isNotEmpty()) {
+            dao.deleteAllFactureBrackets()
+            dao.insertFactureBrackets(payload.factureBrackets)
+            restoredBrackets += payload.factureBrackets.size
         }
 
         val rowIds = if (payload.transactions.isNotEmpty()) {

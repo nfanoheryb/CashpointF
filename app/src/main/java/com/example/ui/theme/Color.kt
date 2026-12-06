@@ -65,6 +65,10 @@ val FahanaBlue = Color(0xFF0284C7)
 val FahanaBlueTint = Color(0xFFD9F0FF)
 val FacturePurple = Color(0xFF7C3AED)
 val FacturePurpleTint = Color(0xFFEDE9FE)
+val TransferInTeal = Color(0xFF0F766E)
+val TransferInTealTint = Color(0xFFCCFBF1)
+val TransferOutRose = Color(0xFFBE123C)
+val TransferOutRoseTint = Color(0xFFFFE4E6)
 
 // Operator Brand Colors
 val MvolaGreen = Color(0xFF0B5D3B)

@@ -4,6 +4,10 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Telephony
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +17,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Settings
@@ -32,6 +39,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +61,8 @@ import com.example.sms.SmsInboxImporter
 import com.example.ui.viewmodel.CashPointViewModel
 import com.example.ui.viewmodel.TypeFilter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -194,6 +204,57 @@ fun CashPointApp(
         if (message != null) {
             snackbarHostState.showSnackbar(message)
             viewModel.clearStatusMessage()
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val hasReadSmsPermission = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.READ_SMS
+    ) == PackageManager.PERMISSION_GRANTED
+
+    // Auto-sync recent inbox SMS on resume & whenever device SMS inbox changes so consecutive SMS are never missed
+    DisposableEffect(lifecycleOwner, hasReadSmsPermission) {
+        if (!hasReadSmsPermission) {
+            onDispose { }
+        } else {
+            var debounceJob: Job? = null
+            val triggerSilentSync = { waitMs: Long ->
+                debounceJob?.cancel()
+                debounceJob = scope.launch {
+                    if (waitMs > 0L) delay(waitMs)
+                    val recent = SmsInboxImporter.readInboxMessages(context, limit = 40)
+                    viewModel.syncRecentInboxSilently(recent)
+                }
+            }
+
+            val lifecycleObserver = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    hasSmsPermissions = checkSmsPermissions(context)
+                    triggerSilentSync(0L)
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+
+            val smsContentObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    super.onChange(selfChange)
+                    triggerSilentSync(450L)
+                }
+            }
+            context.contentResolver.registerContentObserver(
+                Telephony.Sms.CONTENT_URI,
+                true,
+                smsContentObserver
+            )
+
+            triggerSilentSync(0L)
+
+            onDispose {
+                debounceJob?.cancel()
+                lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+                context.contentResolver.unregisterContentObserver(smsContentObserver)
+            }
         }
     }
 
@@ -391,6 +452,9 @@ fun CashPointApp(
                         onSaveFeeBracket = viewModel::saveFeeBracket,
                         onDeleteFeeBracket = viewModel::deleteFeeBracket,
                         onResetFeeBrackets = viewModel::resetFeeBrackets,
+                        onSaveFactureBracket = viewModel::saveFactureBracket,
+                        onDeleteFactureBracket = viewModel::deleteFactureBracket,
+                        onResetFactureBrackets = viewModel::resetFactureBrackets,
                         onRecalculateDepotProfits = viewModel::recalculateDepotProfits
                     )
                 }

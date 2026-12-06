@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.export.CsvExporter
+import com.example.data.local.FactureBracketEntity
 import com.example.data.local.FeeBracketEntity
 import com.example.data.local.MvolaTransactionEntity
 import com.example.data.local.OperatorType
@@ -34,6 +35,8 @@ enum class TypeFilter(val label: String) {
     RETRAIT("Retrait"),
     FAHANA("Fahana"),
     FACTURE("Faktiora"),
+    TRANSFERT_MIDITRA("Afindra Miditra"),
+    TRANSFERT_MIVOAKA("Afindra Mivoaka"),
     PENDING_VALIDATION("Mila fanamarinana")
 }
 
@@ -52,6 +55,14 @@ data class DashboardMetrics(
     val fahanaCount: Int = 0,
     val totalFacture: Long = 0L,
     val factureCount: Int = 0,
+    val totalTransfertMiditra: Long = 0L,
+    val transfertMiditraCount: Int = 0,
+    val totalTransfertMivoaka: Long = 0L,
+    val transfertMivoakaCount: Int = 0,
+    val volaMiditraTotal: Long = 0L,
+    val volaMiditraCount: Int = 0,
+    val volaMivoakaTotal: Long = 0L,
+    val volaMivoakaCount: Int = 0,
     val totalProfit: Long = 0L,
     val totalBonus: Long = 0L,
     val totalFrais: Long = 0L,
@@ -76,6 +87,7 @@ data class CashPointUiState(
     val ledgerViewMode: LedgerViewMode = LedgerViewMode.TABLE,
     val filteredTransactions: List<MvolaTransactionEntity> = emptyList(),
     val feeBrackets: List<FeeBracketEntity> = emptyList(),
+    val factureBrackets: List<FactureBracketEntity> = emptyList(),
     val isImporting: Boolean = false,
     val statusMessage: String? = null
 )
@@ -107,8 +119,9 @@ class CashPointViewModel(
     val uiState: StateFlow<CashPointUiState> = combine(
         repository.allTransactions,
         repository.feeBrackets,
+        repository.factureBrackets,
         filterState
-    ) { transactions, brackets, filters ->
+    ) { transactions, brackets, factureBrackets, filters ->
         val (startMillis, endMillis) = Formatters.periodBounds(filters.periodMode, filters.periodOffset)
         val periodTx = transactions.filter { tx ->
             tx.timestampMillis in startMillis until endMillis &&
@@ -132,6 +145,8 @@ class CashPointViewModel(
                 TypeFilter.RETRAIT -> tx.type == TransactionType.RETRAIT
                 TypeFilter.FAHANA -> tx.type == TransactionType.FAHANA
                 TypeFilter.FACTURE -> tx.type == TransactionType.FACTURE
+                TypeFilter.TRANSFERT_MIDITRA -> tx.type == TransactionType.TRANSFERT_MIDITRA
+                TypeFilter.TRANSFERT_MIVOAKA -> tx.type == TransactionType.TRANSFERT_MIVOAKA
                 TypeFilter.PENDING_VALIDATION -> tx.needsValidation
             }
             val matchesQuery = query.isEmpty() ||
@@ -157,6 +172,7 @@ class CashPointViewModel(
             ledgerViewMode = filters.ledgerViewMode,
             filteredTransactions = filtered,
             feeBrackets = brackets,
+            factureBrackets = factureBrackets,
             isImporting = filters.isImporting,
             statusMessage = filters.statusMessage
         )
@@ -188,6 +204,10 @@ class CashPointViewModel(
         var fahanaCount = 0
         var totalFacture = 0L
         var factureCount = 0
+        var totalTransfertMiditra = 0L
+        var transfertMiditraCount = 0
+        var totalTransfertMivoaka = 0L
+        var transfertMivoakaCount = 0
         var totalProfit = 0L
         var totalBonus = 0L
         var totalFrais = 0L
@@ -209,6 +229,14 @@ class CashPointViewModel(
                 TransactionType.FACTURE -> {
                     totalFacture += tx.amountH
                     factureCount++
+                }
+                TransactionType.TRANSFERT_MIDITRA -> {
+                    totalTransfertMiditra += tx.amountH
+                    transfertMiditraCount++
+                }
+                TransactionType.TRANSFERT_MIVOAKA -> {
+                    totalTransfertMivoaka += tx.amountH
+                    transfertMivoakaCount++
                 }
             }
             totalProfit += tx.tombonyM
@@ -234,6 +262,11 @@ class CashPointViewModel(
             comparisonSummary = "Tsy mbola misy Dépôt na Retrait amin'ity vanim-potoana ity"
         }
 
+        val volaMiditraTotal = totalRetrait + totalTransfertMiditra
+        val volaMiditraCount = retraitCount + transfertMiditraCount
+        val volaMivoakaTotal = totalDepot + totalFahana + totalFacture + totalTransfertMivoaka
+        val volaMivoakaCount = depotCount + fahanaCount + factureCount + transfertMivoakaCount
+
         val latestSolde = periodTransactions.firstOrNull()?.solde ?: allOperatorTransactions.firstOrNull()?.solde
 
         return DashboardMetrics(
@@ -246,6 +279,14 @@ class CashPointViewModel(
             fahanaCount = fahanaCount,
             totalFacture = totalFacture,
             factureCount = factureCount,
+            totalTransfertMiditra = totalTransfertMiditra,
+            transfertMiditraCount = transfertMiditraCount,
+            totalTransfertMivoaka = totalTransfertMivoaka,
+            transfertMivoakaCount = transfertMivoakaCount,
+            volaMiditraTotal = volaMiditraTotal,
+            volaMiditraCount = volaMiditraCount,
+            volaMivoakaTotal = volaMivoakaTotal,
+            volaMivoakaCount = volaMivoakaCount,
             totalProfit = totalProfit,
             totalBonus = totalBonus,
             totalFrais = totalFrais,
@@ -346,6 +387,22 @@ class CashPointViewModel(
         }
     }
 
+    fun syncRecentInboxSilently(messages: List<Pair<String, Long>>) {
+        if (messages.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val summary = repository.ingestSmsMessages(messages)
+                if (summary.insertedCount > 0) {
+                    filterState.update {
+                        it.copy(statusMessage = "SMS vaovao ${summary.insertedCount} voaray ho azy!")
+                    }
+                }
+            } catch (_: Exception) {
+                // Silent background sync skips transient read errors
+            }
+        }
+    }
+
     fun deleteTransaction(id: Long) {
         viewModelScope.launch {
             repository.deleteTransaction(id)
@@ -380,10 +437,38 @@ class CashPointViewModel(
 
     fun recalculateDepotProfits() {
         viewModelScope.launch {
-            val count = repository.recalculateAllDepotProfits()
+            val depotCount = repository.recalculateAllDepotProfits()
+            val factureCount = repository.recalculateAllFactureProfits()
             filterState.update {
-                it.copy(statusMessage = "Vita ny kajy vaovao ho an'ny Dépôt miisa $count.")
+                it.copy(
+                    statusMessage = "Vita ny kajy vaovao: Dépôt $depotCount, Faktiora $factureCount."
+                )
             }
+        }
+    }
+
+    fun saveFactureBracket(bracket: FactureBracketEntity) {
+        viewModelScope.launch {
+            repository.saveFactureBracket(bracket)
+            val updatedCount = repository.recalculateAllFactureProfits()
+            val suffix = if (updatedCount > 0) " ($updatedCount Faktiora nohavaozina kajy)" else ""
+            filterState.update { it.copy(statusMessage = "Voatahiry ny sokajy Faktiora$suffix.") }
+        }
+    }
+
+    fun deleteFactureBracket(id: Long) {
+        viewModelScope.launch {
+            repository.deleteFactureBracket(id)
+            filterState.update { it.copy(statusMessage = "Voafafa ilay sokajy Faktiora.") }
+        }
+    }
+
+    fun resetFactureBrackets() {
+        viewModelScope.launch {
+            repository.resetFactureBracketsToDefault()
+            val updatedCount = repository.recalculateAllFactureProfits()
+            val suffix = if (updatedCount > 0) " ($updatedCount Faktiora nohavaozina kajy)" else ""
+            filterState.update { it.copy(statusMessage = "Naverina ny tabilao Faktiora fototra$suffix.") }
         }
     }
 

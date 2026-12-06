@@ -56,4 +56,28 @@ interface MvolaDao {
 
     @Query("DELETE FROM fee_brackets")
     suspend fun deleteAllFeeBrackets()
+
+    @Query("SELECT * FROM facture_brackets ORDER BY minAmount ASC, maxAmount ASC")
+    fun observeFactureBrackets(): Flow<List<FactureBracketEntity>>
+
+    @Query("SELECT * FROM facture_brackets ORDER BY minAmount ASC, maxAmount ASC")
+    suspend fun getFactureBracketsOnce(): List<FactureBracketEntity>
+
+    @Query("SELECT COUNT(*) FROM facture_brackets")
+    suspend fun countFactureBrackets(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFactureBracket(bracket: FactureBracketEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFactureBrackets(brackets: List<FactureBracketEntity>)
+
+    @Update
+    suspend fun updateFactureBracket(bracket: FactureBracketEntity)
+
+    @Query("DELETE FROM facture_brackets WHERE id = :id")
+    suspend fun deleteFactureBracketById(id: Long)
+
+    @Query("DELETE FROM facture_brackets")
+    suspend fun deleteAllFactureBrackets()
 }

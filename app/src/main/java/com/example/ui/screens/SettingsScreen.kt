@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.local.FactureBracketEntity
 import com.example.data.local.FeeBracketEntity
 import com.example.ui.model.Formatters
 import com.example.ui.theme.DepotEmerald
@@ -74,12 +75,19 @@ fun SettingsScreen(
     onSaveFeeBracket: (FeeBracketEntity) -> Unit,
     onDeleteFeeBracket: (Long) -> Unit,
     onResetFeeBrackets: () -> Unit,
+    onSaveFactureBracket: (FactureBracketEntity) -> Unit,
+    onDeleteFactureBracket: (Long) -> Unit,
+    onResetFactureBrackets: () -> Unit,
     onRecalculateDepotProfits: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var editingBracket by remember { mutableStateOf<FeeBracketEntity?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+
+    var editingFactureBracket by remember { mutableStateOf<FactureBracketEntity?>(null) }
+    var showAddFactureDialog by remember { mutableStateOf(false) }
+    var showResetFactureConfirm by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -265,11 +273,19 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = "• Retrait & Faktiora: K = 0, L = 0, J = 0 → M = Bonus / Commission (I)",
+                            text = "• Retrait: K = 0, L = 0, J = 0 → M = Bonus / Commission (I)",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = "• Faktiora (MVola & Orange): M = I + J (J = 500 Ar, I avy ao amin'ny SMS Orange na Tabilao MVola; Airtel tsisy)",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
                             text = "• Fahana: MVola & Airtel M = I - J • Orange M = 4% × Vola H",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = "• Afindra Miditra / Mivoaka: M = I - J (mitahiry vola miditra sy mivoaka)",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -456,6 +472,171 @@ fun SettingsScreen(
                 }
             }
 
+            // MVola Facture Fee Brackets Section
+            item {
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Tabilao sarany Faktiora (MVola)",
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                text = "Sokajy miisa ${uiState.factureBrackets.size} (Vola H → Tombony I & J = 500 Ar)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Button(
+                            onClick = { showAddFactureDialog = true },
+                            modifier = Modifier.testTag("add_facture_bracket_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = stringResource(R.string.desc_add_bracket),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("Hanampy")
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = { showResetFactureConfirm = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("reset_facture_brackets_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.RestartAlt,
+                            contentDescription = stringResource(R.string.desc_reset_brackets),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Avereno ny tabilao Faktiora fototra")
+                    }
+                }
+            }
+
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Vola H (Ar)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1.6f)
+                        )
+                        Text(
+                            text = "Bonus (I)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(0.8f)
+                        )
+                        Text(
+                            text = "Sarany (J)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(0.8f)
+                        )
+                        Spacer(Modifier.width(88.dp))
+                    }
+                }
+            }
+
+            items(
+                items = uiState.factureBrackets,
+                key = { "facture_${it.id}" }
+            ) { bracket ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.small,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("facture_bracket_row_${bracket.id}")
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${Formatters.formatNumber(bracket.minAmount)} – ${Formatters.formatNumber(bracket.maxAmount)}",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                modifier = Modifier.weight(1.6f)
+                            )
+                            Text(
+                                text = Formatters.formatNumber(bracket.bonusI),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(0.8f)
+                            )
+                            Text(
+                                text = Formatters.formatNumber(bracket.vidinyMandefaJ),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.weight(0.8f)
+                            )
+                            IconButton(
+                                onClick = { editingFactureBracket = bracket },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("edit_facture_bracket_${bracket.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Edit,
+                                    contentDescription = stringResource(R.string.desc_edit),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { onDeleteFactureBracket(bracket.id) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("delete_facture_bracket_${bracket.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Delete,
+                                    contentDescription = stringResource(R.string.desc_delete),
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
+                }
+            }
+
             item { Spacer(Modifier.height(16.dp)) }
         }
     }
@@ -504,6 +685,148 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (showAddFactureDialog) {
+        EditFactureBracketDialog(
+            initial = null,
+            onDismiss = { showAddFactureDialog = false },
+            onSave = { bracket ->
+                showAddFactureDialog = false
+                onSaveFactureBracket(bracket)
+            }
+        )
+    }
+
+    editingFactureBracket?.let { bracket ->
+        EditFactureBracketDialog(
+            initial = bracket,
+            onDismiss = { editingFactureBracket = null },
+            onSave = { updated ->
+                editingFactureBracket = null
+                onSaveFactureBracket(updated)
+            }
+        )
+    }
+
+    if (showResetFactureConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetFactureConfirm = false },
+            title = { Text("Hamerina ny tabilao Faktiora?") },
+            text = {
+                Text("Ho averina amin'ny sokajy 11 fototra ny tabilao Faktiora MVola (J = 500 Ar).")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showResetFactureConfirm = false
+                    onResetFactureBrackets()
+                }) {
+                    Text("Eny, avereno")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetFactureConfirm = false }) {
+                    Text("Tsia")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun EditFactureBracketDialog(
+    initial: FactureBracketEntity?,
+    onDismiss: () -> Unit,
+    onSave: (FactureBracketEntity) -> Unit
+) {
+    var minText by remember { mutableStateOf(initial?.minAmount?.toString() ?: "") }
+    var maxText by remember { mutableStateOf(initial?.maxAmount?.toString() ?: "") }
+    var iText by remember { mutableStateOf(initial?.bonusI?.toString() ?: "") }
+    var jText by remember { mutableStateOf(initial?.vidinyMandefaJ?.toString() ?: "500") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(if (initial == null) "Hanampy sokajy Faktiora" else "Hanova sokajy Faktiora")
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = minText,
+                        onValueChange = { minText = it.filter(Char::isDigit); errorMsg = null },
+                        label = { Text("Ambany (Ar)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = maxText,
+                        onValueChange = { maxText = it.filter(Char::isDigit); errorMsg = null },
+                        label = { Text("Ambony (Ar)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = iText,
+                        onValueChange = { iText = it.filter(Char::isDigit); errorMsg = null },
+                        label = { Text("Tombony (I)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = jText,
+                        onValueChange = { jText = it.filter(Char::isDigit); errorMsg = null },
+                        label = { Text("Vidiny mandefa (J)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (errorMsg != null) {
+                    Text(
+                        text = errorMsg!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val min = minText.toLongOrNull()
+                val max = maxText.toLongOrNull()
+                val bonus = iText.toLongOrNull()
+                val frais = jText.toLongOrNull()
+                when {
+                    min == null || max == null || bonus == null || frais == null ->
+                        errorMsg = "Fenoy daholo ny isa rehetra."
+                    min > max ->
+                        errorMsg = "Tsy tokony hihoatra ny Ambony ny Ambany."
+                    else -> onSave(
+                        FactureBracketEntity(
+                            id = initial?.id ?: 0L,
+                            minAmount = min,
+                            maxAmount = max,
+                            bonusI = bonus,
+                            vidinyMandefaJ = frais
+                        )
+                    )
+                }
+            }) {
+                Text("Tahirizo")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Aoka ihany")
+            }
+        }
+    )
 }
 
 @Composable

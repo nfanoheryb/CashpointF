@@ -32,8 +32,18 @@ object MvolaSmsParser {
         RegexOption.IGNORE_CASE
     )
 
-    private val mvolaRetraitRegex = Regex(
-        """([\d \u00A0\u202F]+?)\s*Ar\s+re[cç]u\s+de\s+(.+?)\s+\(?(\d{8,13})\)?\s+le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
+    private val mvolaRecuRegex = Regex(
+        """([\d \u00A0\u202F]+?)\s*Ar\s+re[cç]u\s+de\s+(?:(.+?)\s+)?\(?(\d{8,13})\)?\s+le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val mvolaTransfertEnvoiRegex = Regex(
+        """([\d \u00A0\u202F]+?)\s*Ar\s+envoy[eé]\s+[aà]\s+(?:(.+?)\s+)?\(?(\d{8,13})\)?\s+le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val mvolaFactureRegex = Regex(
+        """([\d \u00A0\u202F]+?)\s*Ar\s+envoy[eé]\s+[aà]\s+(.+?)\s+le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
         RegexOption.IGNORE_CASE
     )
 
@@ -63,6 +73,16 @@ object MvolaSmsParser {
         RegexOption.IGNORE_CASE
     )
 
+    private val orangeTransfertEnvoiRegex = Regex(
+        """Votre\s+transfert\s+de\s+([\d \u00A0\u202F.,]+?)\s*Ar\s+vers\s+(?:le\s+)?(\*?\d{8,13})\s+est\s+r[eé]ussi""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val orangeTransfertRecuRegex = Regex(
+        """Vous\s+avez\s+re[cç]u\s+un\s+transfert\s+de\s+([\d \u00A0\u202F.,]+?)\s*Ar\s+venant\s+du\s+(\*?\d{8,13})\b""",
+        RegexOption.IGNORE_CASE
+    )
+
     // --- Airtel Money Patterns ---
     private val airtelDepotRegex = Regex(
         """D[eé]p[oô]t\s+de\s+Ar\s*([\d \u00A0\u202F.,]+?)\s+pour\s+(.+?)\s+(\*?\d{8,13})\b""",
@@ -79,6 +99,16 @@ object MvolaSmsParser {
         RegexOption.IGNORE_CASE
     )
 
+    private val airtelTransfertEnvoiRegex = Regex(
+        """Vous\s+avez\s+transf[eé]r[eé]\s+(?:Ar\s*([\d \u00A0\u202F.,]+)|([\d \u00A0\u202F.,]+?)\s*Ar)\s+au\s+(\*?\d{8,13})\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val airtelTransfertRecuRegex = Regex(
+        """Vous\s+avez\s+re[cç]u\s+(?:Ar\s*([\d \u00A0\u202F.,]+)|([\d \u00A0\u202F.,]+?)\s*Ar)\s+(?:du|de)\s+(\*?\d{8,13})\b""",
+        RegexOption.IGNORE_CASE
+    )
+
     // --- Common Field Patterns ---
     private val dateTimeRegex = Regex(
         """le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
@@ -86,17 +116,22 @@ object MvolaSmsParser {
     )
 
     private val bonusOrCommissionRegex = Regex(
-        """(?:Bonus|Commission)\s*:?\s*([\d \u00A0\u202F.,]+?)\s*Ar""",
+        """(?:Bonus|Commission)\s*:?\s*(?:Ar\s*([\d \u00A0\u202F.,]+)|([\d \u00A0\u202F.,]+?)\s*Ar)""",
         RegexOption.IGNORE_CASE
     )
 
     private val soldeRegex = Regex(
-        """(?:Nouveau\s+)?Solde(?:\s+MVola)?\s*(?::|est)?\s*(?:Ar\s*)?([\d \u00A0\u202F.,]+?)(?:\s*Ar)?(?=\.|\s+(?:Frais|Ref|Trans|ID)\b|$)""",
+        """(?:(?:Nouveau|Votre)\s+)?Solde(?:\s+MVola)?\s*(?::|est)?\s*(?:Ar\s*([\d \u00A0\u202F.,]+)|([\d \u00A0\u202F.,]+?)(?:\s*Ar)?(?=\.|\s+(?:Frais|Ref|Trans|ID)\b|$))""",
         RegexOption.IGNORE_CASE
     )
 
     private val fraisRegex = Regex(
-        """Frais\s*:\s*([\d \u00A0\u202F.,]+?)\s*Ar""",
+        """Frais\s*:?\s*(?:Ar\s*([\d \u00A0\u202F.,]+)|([\d \u00A0\u202F.,]+?)\s*Ar)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val raisonRegex = Regex(
+        """Raison\s*:\s*([^.]+?)(?=\.\s*|\s*Solde|\s*Ref|$)""",
         RegexOption.IGNORE_CASE
     )
 
@@ -111,9 +146,15 @@ object MvolaSmsParser {
     )
 
     private val blockStartRegex = Regex(
-        """(?:^|[\r\n]+|\.\s+)\s*(?=Vous\s+avez\s+cr[eé]dit[eé]\b|[\d \u00A0\u202F]+\s*Ar\s+re[cç]u\s+de\b|Achat\s+de\s+cr[eé]dit\b|D[eé]p[oô]t\s+de\b|Retrait\s+de\b|Votre\s+achat\s+de\s+cr[eé]dit\b|Paiement\s+[A-Za-z0-9]+\s+r[eé]ussi\b|Recharge\s+de\b|Vous\s+avez\s+re[cç]u\b)""",
+        """(?:^|[\r\n]+|\.\s+|(?<=Ref|ID|Trans\s?Id)[:\s]+[A-Za-z0-9._-]+\s+)\s*(?=Vous\s+avez\s+cr[eé]dit[eé]\b|Vous\s+avez\s+transf[eé]r[eé]\b|Vous\s+avez\s+re[cç]u\b|Votre\s+transfert\s+de\b|Votre\s+achat\s+de\s+cr[eé]dit\b|[\d \u00A0\u202F]+\s*Ar\s+(?:re[cç]u\s+de|envoy[eé]\s+[aà])\b|Achat\s+de\s+cr[eé]dit\b|D[eé]p[oô]t\s+de\b|Retrait\s+de\b|Paiement\s+[A-Za-z0-9]+\s+r[eé]ussi\b|Recharge\s+de\b)""",
         RegexOption.IGNORE_CASE
     )
+
+    private fun extractMatchedAmount(match: MatchResult?): Long? {
+        if (match == null) return null
+        val raw = match.groupValues.drop(1).firstOrNull { it.isNotBlank() } ?: return null
+        return parseAmount(raw)
+    }
 
     fun parseSingle(
         rawText: String,
@@ -127,9 +168,12 @@ object MvolaSmsParser {
             .replace(Regex("""\s+"""), " ")
 
         val extractedRef = refRegex.find(normalized)?.groupValues?.get(1)?.trim()?.trimEnd('.')
-        val bonusI = bonusOrCommissionRegex.find(normalized)?.groupValues?.get(1)?.let(::parseAmount) ?: 0L
-        val solde = soldeRegex.find(normalized)?.groupValues?.get(1)?.let(::parseAmount) ?: 0L
-        val fraisJ = fraisRegex.find(normalized)?.groupValues?.get(1)?.let(::parseAmount) ?: 0L
+        val bonusMatch = bonusOrCommissionRegex.find(normalized)
+        val hasBonusOrCommission = bonusMatch != null
+        val bonusI = extractMatchedAmount(bonusMatch) ?: 0L
+        val solde = extractMatchedAmount(soldeRegex.find(normalized)) ?: 0L
+        val fraisJ = extractMatchedAmount(fraisRegex.find(normalized)) ?: 0L
+        val raison = raisonRegex.find(normalized)?.groupValues?.get(1)?.trim()
 
         // 1. MVola Dépôt
         mvolaDepotRegex.find(normalized)?.let { match ->
@@ -158,34 +202,96 @@ object MvolaSmsParser {
             )
         }
 
-        // 2. MVola Retrait
-        mvolaRetraitRegex.find(normalized)?.let { match ->
+        // 2. MVola Retrait vs MVola Transfert Miditra ("... Ar recu de ...")
+        mvolaRecuRegex.find(normalized)?.let { match ->
             val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
             val amountH = parseAmount(match.groupValues[1]) ?: return null
-            val name = match.groupValues[2].trim()
+            val rawName = match.groupValues[2].trim()
             val phone = match.groupValues[3].trim()
             val dateText = match.groupValues[4].trim()
             val timeText = match.groupValues[5].trim()
             val timestamp = parseDateTimeToMillis(dateText, timeText, fallbackTimestampMillis)
+            val txType = if (hasBonusOrCommission) {
+                TransactionType.RETRAIT
+            } else {
+                TransactionType.TRANSFERT_MIDITRA
+            }
+            val displayName = rawName.ifEmpty {
+                if (txType == TransactionType.RETRAIT) "Retrait MVola" else "Afindra MVola"
+            }
             return ParsedSms(
                 operator = OperatorType.MVOLA,
-                type = TransactionType.RETRAIT,
+                type = txType,
                 refId = refId,
                 solde = solde,
-                name = name,
+                name = displayName,
                 phoneNumber = phone,
                 dateText = dateText,
                 timeText = timeText,
                 timestampMillis = timestamp,
                 amountH = amountH,
-                bonusI = bonusI,
+                bonusI = if (txType == TransactionType.RETRAIT) bonusI else 0L,
                 fraisJ = 0L,
                 needsValidation = false,
                 rawSms = trimmed
             )
         }
 
-        // 3. MVola Fahana
+        // 3. MVola Transfert Mivoaka ("5 000 Ar envoye a TSIORY 0387661205 le ...")
+        mvolaTransfertEnvoiRegex.find(normalized)?.let { match ->
+            val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
+            val amountH = parseAmount(match.groupValues[1]) ?: return null
+            val rawName = match.groupValues[2].trim()
+            val phone = match.groupValues[3].trim()
+            val dateText = match.groupValues[4].trim()
+            val timeText = match.groupValues[5].trim()
+            val timestamp = parseDateTimeToMillis(dateText, timeText, fallbackTimestampMillis)
+            return ParsedSms(
+                operator = OperatorType.MVOLA,
+                type = TransactionType.TRANSFERT_MIVOAKA,
+                refId = refId,
+                solde = solde,
+                name = rawName.ifEmpty { "Afindra MVola" },
+                phoneNumber = phone,
+                dateText = dateText,
+                timeText = timeText,
+                timestampMillis = timestamp,
+                amountH = amountH,
+                bonusI = 0L,
+                fraisJ = fraisJ,
+                needsValidation = false,
+                rawSms = trimmed
+            )
+        }
+
+        // 4. MVola Facture ("7 015 Ar envoye a JIRAMA le ...")
+        mvolaFactureRegex.find(normalized)?.let { match ->
+            val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
+            val amountH = parseAmount(match.groupValues[1]) ?: return null
+            val biller = match.groupValues[2].trim()
+            val dateText = match.groupValues[3].trim()
+            val timeText = match.groupValues[4].trim()
+            val timestamp = parseDateTimeToMillis(dateText, timeText, fallbackTimestampMillis)
+            val displayName = if (!raison.isNullOrBlank()) "$biller • $raison" else biller
+            return ParsedSms(
+                operator = OperatorType.MVOLA,
+                type = TransactionType.FACTURE,
+                refId = refId,
+                solde = solde,
+                name = displayName,
+                phoneNumber = biller,
+                dateText = dateText,
+                timeText = timeText,
+                timestampMillis = timestamp,
+                amountH = amountH,
+                bonusI = bonusI,
+                fraisJ = fraisJ,
+                needsValidation = false,
+                rawSms = trimmed
+            )
+        }
+
+        // 5. MVola Fahana
         mvolaFahanaRegex.find(normalized)?.let { match ->
             val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
             val operator = match.groupValues[1].trim()
@@ -210,7 +316,7 @@ object MvolaSmsParser {
             )
         }
 
-        // 4. Orange Money Dépôt (needs validation because Frais J is not in SMS)
+        // 6. Orange Money Dépôt (needs validation because Frais J is not in SMS)
         orangeDepotRegex.find(normalized)?.let { match ->
             val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
             val amountH = parseAmount(match.groupValues[1]) ?: return null
@@ -234,7 +340,7 @@ object MvolaSmsParser {
             )
         }
 
-        // 5. Orange Money Retrait
+        // 7. Orange Money Retrait
         orangeRetraitRegex.find(normalized)?.let { match ->
             val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
             val phone = match.groupValues[1].trim()
@@ -258,7 +364,7 @@ object MvolaSmsParser {
             )
         }
 
-        // 6. Orange Money Fahana (Tombony I = 4% of amountH when not present in SMS)
+        // 8. Orange Money Fahana (Tombony I = 4% of amountH when not present in SMS)
         orangeFahanaRegex.find(normalized)?.let { match ->
             val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
             val telco = match.groupValues[1].trim()
@@ -283,7 +389,7 @@ object MvolaSmsParser {
             )
         }
 
-        // 7. Orange Money Facture (e.g. Paiement JIRAMA)
+        // 9. Orange Money Facture (e.g. Paiement JIRAMA)
         orangeFactureRegex.find(normalized)?.let { match ->
             val biller = match.groupValues[1].trim()
             val numero = match.groupValues[2].trim()
@@ -303,13 +409,61 @@ object MvolaSmsParser {
                 timestampMillis = timestamp,
                 amountH = amountH,
                 bonusI = bonusI,
+                fraisJ = fraisJ,
+                needsValidation = false,
+                rawSms = trimmed
+            )
+        }
+
+        // 10. Orange Money Transfert Mivoaka ("Votre transfert de ... Ar vers ... est reussi")
+        orangeTransfertEnvoiRegex.find(normalized)?.let { match ->
+            val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
+            val amountH = parseAmount(match.groupValues[1]) ?: return null
+            val phone = match.groupValues[2].trim()
+            val (dateText, timeText, timestamp) = resolveDateTime(normalized, refId, fallbackTimestampMillis)
+            return ParsedSms(
+                operator = OperatorType.ORANGE_MONEY,
+                type = TransactionType.TRANSFERT_MIVOAKA,
+                refId = refId,
+                solde = solde,
+                name = "Afindra Orange",
+                phoneNumber = phone,
+                dateText = dateText,
+                timeText = timeText,
+                timestampMillis = timestamp,
+                amountH = amountH,
+                bonusI = 0L,
+                fraisJ = fraisJ,
+                needsValidation = false,
+                rawSms = trimmed
+            )
+        }
+
+        // 11. Orange Money Transfert Miditra ("Vous avez recu un transfert de ... Ar venant du ...")
+        orangeTransfertRecuRegex.find(normalized)?.let { match ->
+            val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
+            val amountH = parseAmount(match.groupValues[1]) ?: return null
+            val phone = match.groupValues[2].trim()
+            val (dateText, timeText, timestamp) = resolveDateTime(normalized, refId, fallbackTimestampMillis)
+            return ParsedSms(
+                operator = OperatorType.ORANGE_MONEY,
+                type = TransactionType.TRANSFERT_MIDITRA,
+                refId = refId,
+                solde = solde,
+                name = "Afindra Orange",
+                phoneNumber = phone,
+                dateText = dateText,
+                timeText = timeText,
+                timestampMillis = timestamp,
+                amountH = amountH,
+                bonusI = 0L,
                 fraisJ = 0L,
                 needsValidation = false,
                 rawSms = trimmed
             )
         }
 
-        // 8. Airtel Money Dépôt (needs validation because Frais J is not in SMS)
+        // 12. Airtel Money Dépôt (needs validation because Frais J is not in SMS)
         airtelDepotRegex.find(normalized)?.let { match ->
             val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
             val amountH = parseAmount(match.groupValues[1]) ?: return null
@@ -334,7 +488,7 @@ object MvolaSmsParser {
             )
         }
 
-        // 9. Airtel Money Fahana (Recharge)
+        // 13. Airtel Money Fahana (Recharge)
         airtelFahanaRegex.find(normalized)?.let { match ->
             val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
             val amountH = parseAmount(match.groupValues[1]) ?: return null
@@ -358,7 +512,7 @@ object MvolaSmsParser {
             )
         }
 
-        // 10. Airtel Money Retrait ("Vous avez recu ... Ar de *37868727 avec commission ...")
+        // 14. Airtel Money Retrait ("Vous avez recu ... Ar de *37868727 avec commission ...")
         airtelRetraitRegex.find(normalized)?.let { match ->
             val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
             val amountH = parseAmount(match.groupValues[1]) ?: return null
@@ -382,6 +536,56 @@ object MvolaSmsParser {
                 timestampMillis = timestamp,
                 amountH = amountH,
                 bonusI = commission,
+                fraisJ = 0L,
+                needsValidation = false,
+                rawSms = trimmed
+            )
+        }
+
+        // 15. Airtel Money Transfert Mivoaka ("Vous avez transfere Ar 1008800 au 353255051 ...")
+        airtelTransfertEnvoiRegex.find(normalized)?.let { match ->
+            val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
+            val amountRaw = match.groupValues[1].ifBlank { match.groupValues[2] }
+            val amountH = parseAmount(amountRaw) ?: return null
+            val phone = normalizeAirtelPhone(match.groupValues[3].trim())
+            val (dateText, timeText, timestamp) = resolveDateTime(normalized, refId, fallbackTimestampMillis)
+            return ParsedSms(
+                operator = OperatorType.AIRTEL_MONEY,
+                type = TransactionType.TRANSFERT_MIVOAKA,
+                refId = refId,
+                solde = solde,
+                name = "Afindra Airtel",
+                phoneNumber = phone,
+                dateText = dateText,
+                timeText = timeText,
+                timestampMillis = timestamp,
+                amountH = amountH,
+                bonusI = 0L,
+                fraisJ = fraisJ,
+                needsValidation = false,
+                rawSms = trimmed
+            )
+        }
+
+        // 16. Airtel Money Transfert Miditra ("Vous avez recu Ar 15000 du 331630850 ...")
+        airtelTransfertRecuRegex.find(normalized)?.let { match ->
+            val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
+            val amountRaw = match.groupValues[1].ifBlank { match.groupValues[2] }
+            val amountH = parseAmount(amountRaw) ?: return null
+            val phone = normalizeAirtelPhone(match.groupValues[3].trim())
+            val (dateText, timeText, timestamp) = resolveDateTime(normalized, refId, fallbackTimestampMillis)
+            return ParsedSms(
+                operator = OperatorType.AIRTEL_MONEY,
+                type = TransactionType.TRANSFERT_MIDITRA,
+                refId = refId,
+                solde = solde,
+                name = "Afindra Airtel",
+                phoneNumber = phone,
+                dateText = dateText,
+                timeText = timeText,
+                timestampMillis = timestamp,
+                amountH = amountH,
+                bonusI = 0L,
                 fraisJ = 0L,
                 needsValidation = false,
                 rawSms = trimmed

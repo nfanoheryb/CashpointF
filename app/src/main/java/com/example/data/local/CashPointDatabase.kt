@@ -10,8 +10,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.util.concurrent.Executors
 
 @Database(
-    entities = [MvolaTransactionEntity::class, FeeBracketEntity::class],
-    version = 2,
+    entities = [MvolaTransactionEntity::class, FeeBracketEntity::class, FactureBracketEntity::class],
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(MvolaConverters::class)
@@ -33,6 +33,28 @@ abstract class CashPointDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `facture_brackets` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `minAmount` INTEGER NOT NULL,
+                        `maxAmount` INTEGER NOT NULL,
+                        `bonusI` INTEGER NOT NULL,
+                        `vidinyMandefaJ` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                DefaultFactureBrackets.ALL.forEach { bracket ->
+                    db.execSQL(
+                        "INSERT INTO facture_brackets (minAmount, maxAmount, bonusI, vidinyMandefaJ) VALUES (?, ?, ?, ?)",
+                        arrayOf<Any>(bracket.minAmount, bracket.maxAmount, bracket.bonusI, bracket.vidinyMandefaJ)
+                    )
+                }
+            }
+        }
+
         fun getInstance(context: Context): CashPointDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -40,7 +62,7 @@ abstract class CashPointDatabase : RoomDatabase() {
                     CashPointDatabase::class.java,
                     "cash_point_f.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
@@ -50,6 +72,9 @@ abstract class CashPointDatabase : RoomDatabase() {
                                 kotlinx.coroutines.runBlocking {
                                     if (dao.countFeeBrackets() == 0) {
                                         dao.insertFeeBrackets(DefaultFeeBrackets.ALL)
+                                    }
+                                    if (dao.countFactureBrackets() == 0) {
+                                        dao.insertFactureBrackets(DefaultFactureBrackets.ALL)
                                     }
                                 }
                             }

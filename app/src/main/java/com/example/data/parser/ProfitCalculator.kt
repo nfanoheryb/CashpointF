@@ -1,14 +1,18 @@
 package com.example.data.parser
 
+import com.example.data.local.DefaultFactureBrackets
+import com.example.data.local.FactureBracketEntity
 import com.example.data.local.FeeBracketEntity
 import com.example.data.local.MvolaTransactionEntity
+import com.example.data.local.OperatorType
 import com.example.data.local.TransactionType
 
 object ProfitCalculator {
 
     fun calculate(
         parsed: ParsedSms,
-        brackets: List<FeeBracketEntity>
+        brackets: List<FeeBracketEntity>,
+        factureBrackets: List<FactureBracketEntity> = DefaultFactureBrackets.ALL
     ): MvolaTransactionEntity {
         return when (parsed.type) {
             TransactionType.DEPOT -> {
@@ -60,8 +64,7 @@ object ProfitCalculator {
                 }
             }
 
-            TransactionType.RETRAIT,
-            TransactionType.FACTURE -> {
+            TransactionType.RETRAIT -> {
                 MvolaTransactionEntity(
                     operator = parsed.operator,
                     type = parsed.type,
@@ -83,7 +86,47 @@ object ProfitCalculator {
                 )
             }
 
-            TransactionType.FAHANA -> {
+            TransactionType.FACTURE -> {
+                val bracket = if (parsed.operator == OperatorType.MVOLA) {
+                    findFactureBracket(parsed.amountH, factureBrackets)
+                } else {
+                    null
+                }
+                val bonusI = when {
+                    parsed.bonusI > 0L -> parsed.bonusI
+                    bracket != null -> bracket.bonusI
+                    else -> 0L
+                }
+                val fraisJ = when {
+                    parsed.fraisJ > 0L -> parsed.fraisJ
+                    bracket != null -> bracket.vidinyMandefaJ
+                    else -> 500L
+                }
+                val tombonyM = bonusI + fraisJ
+                MvolaTransactionEntity(
+                    operator = parsed.operator,
+                    type = parsed.type,
+                    refId = parsed.refId,
+                    solde = parsed.solde,
+                    name = parsed.name,
+                    phoneNumber = parsed.phoneNumber,
+                    dateText = parsed.dateText,
+                    timeText = parsed.timeText,
+                    timestampMillis = parsed.timestampMillis,
+                    amountH = parsed.amountH,
+                    bonusI = bonusI,
+                    fraisJ = fraisJ,
+                    mandefaSyMakaK = 0L,
+                    vidinyMakaL = 0L,
+                    tombonyM = tombonyM,
+                    needsValidation = false,
+                    rawSms = parsed.rawSms
+                )
+            }
+
+            TransactionType.FAHANA,
+            TransactionType.TRANSFERT_MIDITRA,
+            TransactionType.TRANSFERT_MIVOAKA -> {
                 val tombonyM = parsed.bonusI - parsed.fraisJ
                 MvolaTransactionEntity(
                     operator = parsed.operator,
@@ -160,6 +203,29 @@ object ProfitCalculator {
         )
     }
 
+    fun recalculateFacture(
+        existing: MvolaTransactionEntity,
+        factureBrackets: List<FactureBracketEntity>
+    ): MvolaTransactionEntity {
+        if (existing.type != TransactionType.FACTURE) return existing
+        return if (existing.operator == OperatorType.MVOLA) {
+            val bracket = findFactureBracket(existing.amountH, factureBrackets)
+            val bonusI = bracket?.bonusI ?: existing.bonusI
+            val fraisJ = bracket?.vidinyMandefaJ ?: if (existing.fraisJ > 0L) existing.fraisJ else 500L
+            existing.copy(
+                bonusI = bonusI,
+                fraisJ = fraisJ,
+                tombonyM = bonusI + fraisJ
+            )
+        } else {
+            val fraisJ = if (existing.fraisJ > 0L) existing.fraisJ else 500L
+            existing.copy(
+                fraisJ = fraisJ,
+                tombonyM = existing.bonusI + fraisJ
+            )
+        }
+    }
+
     fun findBracket(
         amount: Long,
         brackets: List<FeeBracketEntity>
@@ -167,5 +233,15 @@ object ProfitCalculator {
         return brackets
             .sortedBy { it.minAmount }
             .firstOrNull { amount in it.minAmount..it.maxAmount }
+    }
+
+    fun findFactureBracket(
+        amount: Long,
+        brackets: List<FactureBracketEntity>
+    ): FactureBracketEntity? {
+        val sorted = brackets.sortedWith(compareBy<FactureBracketEntity> { it.minAmount }.thenBy { it.maxAmount })
+        return sorted.firstOrNull { amount in it.minAmount..it.maxAmount }
+            ?: sorted.firstOrNull { amount <= it.maxAmount }
+            ?: sorted.lastOrNull()
     }
 }

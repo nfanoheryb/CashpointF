@@ -1,5 +1,6 @@
 package com.example.data.backup
 
+import com.example.data.local.FactureBracketEntity
 import com.example.data.local.FeeBracketEntity
 import com.example.data.local.MvolaTransactionEntity
 import com.example.data.local.OperatorType
@@ -9,16 +10,18 @@ import org.json.JSONObject
 
 data class BackupPayload(
     val transactions: List<MvolaTransactionEntity>,
-    val feeBrackets: List<FeeBracketEntity>
+    val feeBrackets: List<FeeBracketEntity>,
+    val factureBrackets: List<FactureBracketEntity> = emptyList()
 )
 
 object BackupCodec {
 
-    private const val BACKUP_FORMAT_VERSION = 2
+    private const val BACKUP_FORMAT_VERSION = 3
 
     fun encode(
         transactions: List<MvolaTransactionEntity>,
-        feeBrackets: List<FeeBracketEntity>
+        feeBrackets: List<FeeBracketEntity>,
+        factureBrackets: List<FactureBracketEntity> = emptyList()
     ): String {
         val root = JSONObject()
         root.put("version", BACKUP_FORMAT_VERSION)
@@ -35,6 +38,17 @@ object BackupCodec {
             bracketsArray.put(obj)
         }
         root.put("feeBrackets", bracketsArray)
+
+        val factureArray = JSONArray()
+        for (bracket in factureBrackets) {
+            val obj = JSONObject()
+            obj.put("minAmount", bracket.minAmount)
+            obj.put("maxAmount", bracket.maxAmount)
+            obj.put("bonusI", bracket.bonusI)
+            obj.put("vidinyMandefaJ", bracket.vidinyMandefaJ)
+            factureArray.put(obj)
+        }
+        root.put("factureBrackets", factureArray)
 
         val txArray = JSONArray()
         for (tx in transactions) {
@@ -121,7 +135,27 @@ object BackupCodec {
                 }
             }
 
-            BackupPayload(transactions = transactions, feeBrackets = brackets)
+            val factureArray = root.optJSONArray("factureBrackets")
+            val factureBrackets = mutableListOf<FactureBracketEntity>()
+            if (factureArray != null) {
+                for (i in 0 until factureArray.length()) {
+                    val obj = factureArray.getJSONObject(i)
+                    factureBrackets.add(
+                        FactureBracketEntity(
+                            minAmount = obj.optLong("minAmount", 0L),
+                            maxAmount = obj.optLong("maxAmount", 0L),
+                            bonusI = obj.optLong("bonusI", 0L),
+                            vidinyMandefaJ = obj.optLong("vidinyMandefaJ", 500L)
+                        )
+                    )
+                }
+            }
+
+            BackupPayload(
+                transactions = transactions,
+                feeBrackets = brackets,
+                factureBrackets = factureBrackets
+            )
         } catch (_: Exception) {
             null
         }

@@ -10,5 +10,7 @@ enum class TransactionType(val label: String) {
     DEPOT("Dépôt"),
     RETRAIT("Retrait"),
     FAHANA("Fahana"),
-    FACTURE("Faktiora")
+    FACTURE("Faktiora"),
+    TRANSFERT_MIDITRA("Afindra Miditra"),
+    TRANSFERT_MIVOAKA("Afindra Mivoaka")
 }

@@ -1,6 +1,8 @@
 package com.example
 
+import com.example.data.local.DefaultFactureBrackets
 import com.example.data.local.DefaultFeeBrackets
+import com.example.data.local.FactureBracketEntity
 import com.example.data.local.FeeBracketEntity
 import com.example.data.local.MvolaDao
 import com.example.data.local.MvolaTransactionEntity
@@ -32,8 +34,10 @@ import org.junit.Test
 private class FakeMvolaDao : MvolaDao {
     private val transactions = MutableStateFlow<List<MvolaTransactionEntity>>(emptyList())
     private val brackets = MutableStateFlow<List<FeeBracketEntity>>(emptyList())
+    private val factureBrackets = MutableStateFlow<List<FactureBracketEntity>>(emptyList())
     private var nextTxId = 1L
     private var nextBracketId = 1L
+    private var nextFactureBracketId = 1L
 
     override fun observeAllTransactions(): Flow<List<MvolaTransactionEntity>> =
         transactions.map { list ->
@@ -97,6 +101,37 @@ private class FakeMvolaDao : MvolaDao {
 
     override suspend fun deleteAllFeeBrackets() {
         brackets.value = emptyList()
+    }
+
+    override fun observeFactureBrackets(): Flow<List<FactureBracketEntity>> =
+        factureBrackets.map { list -> list.sortedWith(compareBy<FactureBracketEntity> { it.minAmount }.thenBy { it.maxAmount }) }
+
+    override suspend fun getFactureBracketsOnce(): List<FactureBracketEntity> =
+        factureBrackets.value.sortedWith(compareBy<FactureBracketEntity> { it.minAmount }.thenBy { it.maxAmount })
+
+    override suspend fun countFactureBrackets(): Int = factureBrackets.value.size
+
+    override suspend fun insertFactureBracket(bracket: FactureBracketEntity): Long {
+        val id = if (bracket.id == 0L) nextFactureBracketId++ else bracket.id
+        val saved = bracket.copy(id = id)
+        factureBrackets.value = factureBrackets.value.filterNot { it.id == id } + saved
+        return id
+    }
+
+    override suspend fun insertFactureBrackets(brackets: List<FactureBracketEntity>) {
+        brackets.forEach { insertFactureBracket(it) }
+    }
+
+    override suspend fun updateFactureBracket(bracket: FactureBracketEntity) {
+        factureBrackets.value = factureBrackets.value.map { if (it.id == bracket.id) bracket else it }
+    }
+
+    override suspend fun deleteFactureBracketById(id: Long) {
+        factureBrackets.value = factureBrackets.value.filterNot { it.id == id }
+    }
+
+    override suspend fun deleteAllFactureBrackets() {
+        factureBrackets.value = emptyList()
     }
 }
 
@@ -168,5 +203,21 @@ class CashPointRepositoryAndViewModelTest {
 
         assertEquals(1, viewModel.uiState.value.pendingValidationTransactions.size)
         collectJob.cancel()
+    }
+
+    @Test
+    fun `repository seeds facture brackets and silent sync handles consecutive merged sms`() = runTest {
+        repository.ensureDefaultFeeBrackets()
+        assertEquals(DefaultFactureBrackets.ALL.size, dao.getFactureBracketsOnce().size)
+
+        val now = System.currentTimeMillis()
+        val mergedBody = """
+            25 000 Ar recu de TSIORY 0387661205 le 06/12/26 a 10:24. Raison: 2. Solde: 1 332 807 Ar. Ref 12152478764
+            5 000 Ar envoye a TSIORY 0387661205 le 06/12/26 a 11:49. Frais: 25 Ar. Raison: 2. Solde: 216 926 Ar. Ref: 12157090190
+        """.trimIndent()
+
+        val summary = repository.ingestSmsMessages(listOf(mergedBody to now))
+        assertEquals(2, summary.parsedCount)
+        assertEquals(2, summary.insertedCount)
     }
 }

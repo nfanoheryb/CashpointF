@@ -7,7 +7,10 @@ import kotlinx.coroutines.withContext
 
 object SmsInboxImporter {
 
-    suspend fun readInboxMessages(context: Context): List<Pair<String, Long>> =
+    suspend fun readInboxMessages(
+        context: Context,
+        limit: Int? = null
+    ): List<Pair<String, Long>> =
         withContext(Dispatchers.IO) {
             val result = mutableListOf<Pair<String, Long>>()
             val projection = arrayOf(
@@ -29,6 +32,7 @@ object SmsInboxImporter {
                         val body = c.getString(bodyIdx) ?: continue
                         val timestamp = if (dateIdx >= 0) c.getLong(dateIdx) else System.currentTimeMillis()
                         result.add(body to timestamp)
+                        if (limit != null && result.size >= limit) break
                     }
                 }
             }
