@@ -20,13 +20,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -57,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.FactureBracketEntity
 import com.example.data.local.FeeBracketEntity
+import com.example.data.local.ShopProfileStore
 import com.example.ui.model.Formatters
 import com.example.ui.theme.DepotEmerald
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -79,6 +84,21 @@ fun SettingsScreen(
     onDeleteFactureBracket: (Long) -> Unit,
     onResetFactureBrackets: () -> Unit,
     onRecalculateDepotProfits: () -> Unit,
+    isLockEnabled: Boolean = false,
+    autoLockOnBackground: Boolean = true,
+    isDeviceSecure: Boolean = false,
+    onToggleAutoLock: (Boolean) -> Unit = {},
+    onEnableLock: (String) -> String = { "" },
+    onVerifyCurrentPin: (String) -> Boolean = { false },
+    onChangePin: (String) -> Unit = {},
+    onRegenerateRecoveryCode: () -> String = { "" },
+    onDisableLock: () -> Unit = {},
+    onLockNow: () -> Unit = {},
+    shopName: String = ShopProfileStore.DEFAULT_SHOP_NAME,
+    shopPhone: String = "",
+    onSaveShopProfile: (String, String) -> Unit = { _, _ -> },
+    onOpenSupportWhatsApp: () -> Unit = {},
+    onDialSupportPhone: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var editingBracket by remember { mutableStateOf<FeeBracketEntity?>(null) }
@@ -88,6 +108,9 @@ fun SettingsScreen(
     var editingFactureBracket by remember { mutableStateOf<FactureBracketEntity?>(null) }
     var showAddFactureDialog by remember { mutableStateOf(false) }
     var showResetFactureConfirm by remember { mutableStateOf(false) }
+
+    var shopNameInput by remember(shopName) { mutableStateOf(shopName) }
+    var shopPhoneInput by remember(shopPhone) { mutableStateOf(shopPhone) }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -105,6 +128,74 @@ fun SettingsScreen(
                     text = "Paramètres & Tahiry",
                     style = MaterialTheme.typography.headlineSmall
                 )
+            }
+
+            // Customizable CashpointF name & phone card
+            item {
+                ElevatedCard(
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Storefront,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Mombamomba ny Cashpoint",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = "Ovay eto ny anarana miseho sy ny laharana finday",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = shopNameInput,
+                            onValueChange = { shopNameInput = it },
+                            label = { Text("Anarana (ohatra: CashpointF)") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_shop_name_input")
+                        )
+
+                        OutlinedTextField(
+                            value = shopPhoneInput,
+                            onValueChange = { shopPhoneInput = it },
+                            label = { Text("Laharana finday") },
+                            placeholder = { Text("034 / 032 / 033 ...") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_shop_phone_input")
+                        )
+
+                        Button(
+                            onClick = { onSaveShopProfile(shopNameInput, shopPhoneInput) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_save_profile_button")
+                        ) {
+                            Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Tahirizo ny anarana & laharana")
+                        }
+                    }
+                }
             }
 
             // Auto SMS permission & import card
@@ -249,47 +340,20 @@ fun SettingsScreen(
                 }
             }
 
-            // Profit Formulas Card
+            // App Lock & Offline Recovery card
             item {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "Raikipohy kajy Tombony (M)",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = "• Dépôt misy Frais (J > 0): M = K - L - J + I",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            text = "• Dépôt tsy misy Frais (J = 0): tsy miasa ny tabilao → M = Bonus (I)",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            text = "• Retrait: K = 0, L = 0, J = 0 → M = Bonus / Commission (I)",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            text = "• Faktiora (MVola & Orange): M = I + J (J = 500 Ar, I avy ao amin'ny SMS Orange na Tabilao MVola; Airtel tsisy)",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            text = "• Fahana: MVola & Airtel M = I - J • Orange M = 4% × Vola H",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            text = "• Afindra Miditra / Mivoaka: M = I - J (mitahiry vola miditra sy mivoaka)",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
+                AppLockSettingsCard(
+                    isLockEnabled = isLockEnabled,
+                    autoLockOnBackground = autoLockOnBackground,
+                    isDeviceSecure = isDeviceSecure,
+                    onToggleAutoLock = onToggleAutoLock,
+                    onEnableLock = onEnableLock,
+                    onVerifyCurrentPin = onVerifyCurrentPin,
+                    onChangePin = onChangePin,
+                    onRegenerateRecoveryCode = onRegenerateRecoveryCode,
+                    onDisableLock = onDisableLock,
+                    onLockNow = onLockNow
+                )
             }
 
             // Fee Brackets Header + Controls
@@ -633,6 +697,61 @@ fun SettingsScreen(
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
+                }
+            }
+
+            // Bottom Support / Contact Card
+            item {
+                Spacer(Modifier.height(4.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_support_contact_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Laharana ahazoana ahy",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "WhatsApp: ${ShopProfileStore.SUPPORT_WHATSAPP_NUMBER}",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onOpenSupportWhatsApp,
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .testTag("settings_whatsapp_button")
+                            ) {
+                                Icon(Icons.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("WhatsApp", maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = onDialSupportPhone,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_call_support_button")
+                            ) {
+                                Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Antsoy", maxLines = 1)
+                            }
+                        }
                     }
                 }
             }

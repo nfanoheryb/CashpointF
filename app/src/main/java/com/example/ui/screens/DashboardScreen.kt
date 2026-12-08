@@ -26,6 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingFlat
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -33,10 +36,11 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MarkEmailRead
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.SouthWest
 import androidx.compose.material.icons.filled.NorthEast
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.filled.SouthWest
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.outlined.Info
@@ -91,6 +95,8 @@ import com.example.ui.viewmodel.OperatorFilter
 @Composable
 fun DashboardScreen(
     uiState: CashPointUiState,
+    shopName: String,
+    shopPhone: String,
     hasSmsPermissions: Boolean,
     onRequestSmsPermissions: () -> Unit,
     onSelectOperatorFilter: (OperatorFilter) -> Unit,
@@ -119,6 +125,8 @@ fun DashboardScreen(
         ) {
             item {
                 BrandTopHeader(
+                    shopName = shopName,
+                    shopPhone = shopPhone,
                     hasSmsPermissions = hasSmsPermissions,
                     onRequestSmsPermissions = onRequestSmsPermissions
                 )
@@ -164,6 +172,10 @@ fun DashboardScreen(
 
             item {
                 HeroProfitCard(metrics = uiState.metrics)
+            }
+
+            item {
+                CombinedSoldeComparisonCard(metrics = uiState.metrics)
             }
 
             item {
@@ -243,6 +255,8 @@ fun DashboardScreen(
 
 @Composable
 private fun BrandTopHeader(
+    shopName: String,
+    shopPhone: String,
     hasSmsPermissions: Boolean,
     onRequestSmsPermissions: () -> Unit
 ) {
@@ -253,15 +267,43 @@ private fun BrandTopHeader(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Cash Point F",
+                text = shopName,
                 style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("dashboard_shop_name")
             )
             Text(
                 text = "MVola • Orange Money • Airtel Money",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (shopPhone.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(top = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Phone,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = shopPhone,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("dashboard_shop_phone")
+                    )
+                }
+            }
         }
 
         Surface(
@@ -543,6 +585,187 @@ private fun HeroSubMetric(
             ),
             color = Color.White
         )
+    }
+}
+
+@Composable
+private fun CombinedSoldeComparisonCard(metrics: DashboardMetrics) {
+    ElevatedCard(
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("combined_solde_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Fitambaran'ny vola sisa (izy 3)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (metrics.hasAnyCombinedSolde) {
+                            Formatters.formatAr(metrics.combinedSoldeToday)
+                        } else {
+                            "—"
+                        },
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag("combined_solde_total_text")
+                    )
+                }
+
+                Spacer(Modifier.width(10.dp))
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "Omaly vs Anio",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    val pct = metrics.soldePercentVsYesterday
+                    val diff = metrics.soldeDiffVsYesterday
+                    val (badgeBg, badgeFg, icon, statusText) = when {
+                        pct == null || diff == null -> Quadruple(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                            Icons.AutoMirrored.Filled.TrendingFlat,
+                            "Tsy misy omaly"
+                        )
+                        diff > 0L -> Quadruple(
+                            DepotEmeraldTint,
+                            DepotEmerald,
+                            Icons.AutoMirrored.Filled.TrendingUp,
+                            "${Formatters.formatSignedPercent(pct)} niakatra"
+                        )
+                        diff < 0L -> Quadruple(
+                            TransferOutRoseTint,
+                            TransferOutRose,
+                            Icons.AutoMirrored.Filled.TrendingDown,
+                            "${Formatters.formatSignedPercent(pct)} nidina"
+                        )
+                        else -> Quadruple(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                            Icons.AutoMirrored.Filled.TrendingFlat,
+                            "0% mitovy"
+                        )
+                    }
+                    Surface(
+                        color = badgeBg,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.testTag("solde_vs_yesterday_badge")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = badgeFg,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = badgeFg
+                            )
+                        }
+                    }
+                    if (metrics.combinedSoldeYesterday != null) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "Omaly: ${Formatters.formatAr(metrics.combinedSoldeYesterday)}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OperatorSoldePill(
+                    label = "MVola",
+                    solde = metrics.mvolaLatestSolde,
+                    modifier = Modifier.weight(1f)
+                )
+                OperatorSoldePill(
+                    label = "Orange",
+                    solde = metrics.orangeLatestSolde,
+                    modifier = Modifier.weight(1f)
+                )
+                OperatorSoldePill(
+                    label = "Airtel",
+                    solde = metrics.airtelLatestSolde,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+private data class Quadruple<A, B, C, D>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D
+)
+
+@Composable
+private fun OperatorSoldePill(
+    label: String,
+    solde: Long?,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = solde?.let { Formatters.formatAr(it) } ?: "—",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

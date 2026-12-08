@@ -19,4 +19,8 @@
     <string name="desc_sms_status">Toetry ny famakiana SMS</string>
     <string name="desc_backup_save">Hitahiry tahiry</string>
     <string name="desc_backup_restore">Hamerina tahiry</string>
+    <string name="desc_lock_app">Hidiana ny app</string>
+    <string name="desc_backspace">Hamafa isa</string>
+    <string name="desc_fingerprint_unlock">Hamaha amin\'ny fanalahidin\'ny finday</string>
+    <string name="desc_filter_date">Hisafidy daty</string>
 </resources>

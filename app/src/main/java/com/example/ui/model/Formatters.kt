@@ -6,6 +6,8 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.abs
 
 enum class PeriodMode(val label: String) {
     DAILY("Isan'andro"),
@@ -24,6 +26,69 @@ object Formatters {
     fun formatNumber(value: Long): String = numberFormat.format(value)
 
     fun formatAr(value: Long): String = "${formatNumber(value)} Ar"
+
+    fun formatSignedPercent(percent: Double): String {
+        val absVal = abs(percent)
+        val formattedAbs = if (absVal % 1.0 < 0.05 || absVal % 1.0 > 0.95) {
+            String.format(Locale.US, "%.0f", absVal)
+        } else {
+            String.format(Locale.US, "%.1f", absVal)
+        }
+        return when {
+            percent > 0.0001 -> "+$formattedAbs%"
+            percent < -0.0001 -> "-$formattedAbs%"
+            else -> "0%"
+        }
+    }
+
+    fun utcPickerMillisToLocalDayStart(utcMillis: Long): Long {
+        val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            timeInMillis = utcMillis
+        }
+        return Calendar.getInstance().apply {
+            set(
+                utcCal.get(Calendar.YEAR),
+                utcCal.get(Calendar.MONTH),
+                utcCal.get(Calendar.DAY_OF_MONTH),
+                0,
+                0,
+                0
+            )
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    fun localDayStartToUtcPickerMillis(localDayStart: Long): Long {
+        val localCal = Calendar.getInstance().apply {
+            timeInMillis = localDayStart
+        }
+        return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            set(
+                localCal.get(Calendar.YEAR),
+                localCal.get(Calendar.MONTH),
+                localCal.get(Calendar.DAY_OF_MONTH),
+                0,
+                0,
+                0
+            )
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    fun dayEndFromStart(localDayStart: Long): Long {
+        return Calendar.getInstance().apply {
+            timeInMillis = localDayStart
+            add(Calendar.DAY_OF_YEAR, 1)
+        }.timeInMillis
+    }
+
+    fun formatShortDate(millis: Long): String {
+        return SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(Date(millis))
+    }
+
+    fun formatCompactDate(millis: Long): String {
+        return SimpleDateFormat("dd/MM", Locale.FRANCE).format(Date(millis))
+    }
 
     fun periodBounds(mode: PeriodMode, offset: Int, nowMillis: Long = System.currentTimeMillis()): Pair<Long, Long> {
         val start = Calendar.getInstance().apply {

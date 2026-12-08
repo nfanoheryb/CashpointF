@@ -1,10 +1,13 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Telephony
@@ -57,6 +60,8 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.MvolaTransactionEntity
+import com.example.data.local.ShopProfileStore
+import com.example.security.AppLockManager
 import com.example.sms.SmsInboxImporter
 import com.example.ui.viewmodel.CashPointViewModel
 import com.example.ui.viewmodel.TypeFilter
@@ -94,6 +99,49 @@ fun CashPointApp(
     var showExportDialog by remember { mutableStateOf(false) }
     var selectedTransaction by remember { mutableStateOf<MvolaTransactionEntity?>(null) }
     var validatingTransaction by remember { mutableStateOf<MvolaTransactionEntity?>(null) }
+
+    val shopProfileStore = remember(context) { ShopProfileStore(context) }
+    var shopName by remember { mutableStateOf(shopProfileStore.getShopName()) }
+    var shopPhone by remember { mutableStateOf(shopProfileStore.getShopPhone()) }
+
+    val appLockManager = remember(context) { AppLockManager(context) }
+    val keyguardManager = remember(context) {
+        context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+    }
+    val isDeviceSecure = keyguardManager?.isDeviceSecure == true
+
+    var isLockEnabled by remember { mutableStateOf(appLockManager.isLockEnabled()) }
+    var autoLockOnBackground by remember { mutableStateOf(appLockManager.isAutoLockOnBackground()) }
+    var isAppLocked by remember { mutableStateOf(appLockManager.isLockEnabled()) }
+    var showResetPinAfterRecovery by remember { mutableStateOf(false) }
+    var suppressNextBackgroundLock by remember { mutableStateOf(false) }
+
+    val deviceCredentialLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        suppressNextBackgroundLock = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            isAppLocked = false
+            showResetPinAfterRecovery = true
+            viewModel.postStatusMessage("Voavaha tamin'ny fanalahidin'ny finday!")
+        } else {
+            viewModel.postStatusMessage("Najanona ny fanamarinana tamin'ny finday.")
+        }
+    }
+
+    val launchDeviceCredentialUnlock: () -> Unit = {
+        @Suppress("DEPRECATION")
+        val intent = keyguardManager?.createConfirmDeviceCredentialIntent(
+            "Cash Point F",
+            "Hamafiso ny fanalahidin'ny finday hamahana ny app"
+        )
+        if (intent != null) {
+            suppressNextBackgroundLock = true
+            deviceCredentialLauncher.launch(intent)
+        } else {
+            viewModel.postStatusMessage("Tsy misy fanalahidy voafaritra ao amin'ny finday.")
+        }
+    }
 
     var hasSmsPermissions by remember {
         mutableStateOf(checkSmsPermissions(context))
@@ -258,11 +306,32 @@ fun CashPointApp(
         }
     }
 
-    if (currentTab != AppTab.DASHBOARD) {
+    DisposableEffect(lifecycleOwner) {
+        val lockObserver = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    if (!suppressNextBackgroundLock && isLockEnabled && autoLockOnBackground) {
+                        isAppLocked = true
+                    }
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    suppressNextBackgroundLock = false
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lockObserver)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lockObserver)
+        }
+    }
+
+    if (!isAppLocked && currentTab != AppTab.DASHBOARD) {
         BackHandler { currentTab = AppTab.DASHBOARD }
     }
 
     val triggerRequestSmsPermissions = {
+        suppressNextBackgroundLock = true
         smsPermissionLauncher.launch(
             arrayOf(
                 Manifest.permission.RECEIVE_SMS,
@@ -288,6 +357,7 @@ fun CashPointApp(
     }
 
     val triggerSaveCsv = {
+        suppressNextBackgroundLock = true
         val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.FRANCE).format(Date())
         createCsvLauncher.launch("cash_point_f_$stamp.csv")
     }
@@ -313,11 +383,13 @@ fun CashPointApp(
                 putExtra(Intent.EXTRA_SUBJECT, "Cash Point F — Tabilao")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+            suppressNextBackgroundLock = true
             context.startActivity(Intent.createChooser(shareIntent, "Sokafy na zarao CSV"))
         }
     }
 
     val triggerSaveBackup = {
+        suppressNextBackgroundLock = true
         val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.FRANCE).format(Date())
         createBackupLauncher.launch("cash_point_f_backup_$stamp.json")
     }
@@ -343,15 +415,37 @@ fun CashPointApp(
                 putExtra(Intent.EXTRA_SUBJECT, "Cash Point F — Tahiry")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+            suppressNextBackgroundLock = true
             context.startActivity(Intent.createChooser(shareIntent, "Zarao ny tahiry"))
         }
     }
 
     val triggerRestoreBackup = {
+        suppressNextBackgroundLock = true
         restoreBackupLauncher.launch(arrayOf("application/json", "*/*"))
     }
 
     val pendingCount = uiState.pendingValidationTransactions.size
+
+    if (isAppLocked) {
+        AppLockScreen(
+            isDeviceSecure = isDeviceSecure,
+            hasRecoveryCode = appLockManager.hasRecoveryCode(),
+            onVerifyPin = { pin -> appLockManager.verifyPin(pin) },
+            onVerifyRecoveryCode = { code ->
+                val valid = appLockManager.verifyRecoveryCode(code)
+                if (valid) {
+                    isAppLocked = false
+                    showResetPinAfterRecovery = true
+                    viewModel.postStatusMessage("Voavaha tamin'ny Kaody famonjena!")
+                }
+                valid
+            },
+            onLaunchDeviceCredentialUnlock = launchDeviceCredentialUnlock,
+            onUnlocked = { isAppLocked = false }
+        )
+        return
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -411,6 +505,8 @@ fun CashPointApp(
                 when (currentTab) {
                     AppTab.DASHBOARD -> DashboardScreen(
                         uiState = uiState,
+                        shopName = shopName,
+                        shopPhone = shopPhone,
                         hasSmsPermissions = hasSmsPermissions,
                         onRequestSmsPermissions = triggerRequestSmsPermissions,
                         onSelectOperatorFilter = viewModel::setDashboardOperatorFilter,
@@ -432,6 +528,7 @@ fun CashPointApp(
                     AppTab.LEDGER -> LedgerScreen(
                         uiState = uiState,
                         onSearchQueryChange = viewModel::setSearchQuery,
+                        onSelectDateStartMillis = viewModel::setSelectedDateStartMillis,
                         onSelectOperatorFilter = viewModel::setLedgerOperatorFilter,
                         onSelectTypeFilter = viewModel::setTypeFilter,
                         onSelectViewMode = viewModel::setLedgerViewMode,
@@ -455,7 +552,74 @@ fun CashPointApp(
                         onSaveFactureBracket = viewModel::saveFactureBracket,
                         onDeleteFactureBracket = viewModel::deleteFactureBracket,
                         onResetFactureBrackets = viewModel::resetFactureBrackets,
-                        onRecalculateDepotProfits = viewModel::recalculateDepotProfits
+                        onRecalculateDepotProfits = viewModel::recalculateDepotProfits,
+                        isLockEnabled = isLockEnabled,
+                        autoLockOnBackground = autoLockOnBackground,
+                        isDeviceSecure = isDeviceSecure,
+                        onToggleAutoLock = { enabled ->
+                            autoLockOnBackground = enabled
+                            appLockManager.setAutoLockOnBackground(enabled)
+                        },
+                        onEnableLock = { pin ->
+                            val code = appLockManager.enableLockWithPin(pin)
+                            isLockEnabled = true
+                            viewModel.postStatusMessage("Voaaro ny app! Soraty tsara ny Kaody famonjena.")
+                            code
+                        },
+                        onVerifyCurrentPin = { pin -> appLockManager.verifyPin(pin) },
+                        onChangePin = { newPin ->
+                            appLockManager.changePin(newPin)
+                            viewModel.postStatusMessage("Voavaovao ny kaody hidiny!")
+                        },
+                        onRegenerateRecoveryCode = {
+                            val newCode = appLockManager.regenerateRecoveryCode()
+                            viewModel.postStatusMessage("Nohavaozina ny Kaody famonjena.")
+                            newCode
+                        },
+                        onDisableLock = {
+                            appLockManager.disableLock()
+                            isLockEnabled = false
+                            isAppLocked = false
+                            viewModel.postStatusMessage("Nesorina ny hidin'ny app.")
+                        },
+                        onLockNow = {
+                            if (isLockEnabled) {
+                                isAppLocked = true
+                            }
+                        },
+                        shopName = shopName,
+                        shopPhone = shopPhone,
+                        onSaveShopProfile = { newName, newPhone ->
+                            val (savedName, savedPhone) = shopProfileStore.saveProfile(newName, newPhone)
+                            shopName = savedName
+                            shopPhone = savedPhone
+                            viewModel.postStatusMessage("Voatahiry ny anarana sy laharana!")
+                        },
+                        onOpenSupportWhatsApp = {
+                            suppressNextBackgroundLock = true
+                            val waIntent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://wa.me/261331602733")
+                            )
+                            try {
+                                context.startActivity(waIntent)
+                            } catch (_: Exception) {
+                                suppressNextBackgroundLock = false
+                                viewModel.postStatusMessage("WhatsApp: ${ShopProfileStore.SUPPORT_WHATSAPP_NUMBER}")
+                            }
+                        },
+                        onDialSupportPhone = {
+                            suppressNextBackgroundLock = true
+                            val dialIntent = Intent(
+                                Intent.ACTION_DIAL,
+                                Uri.parse("tel:${ShopProfileStore.SUPPORT_WHATSAPP_NUMBER}")
+                            )
+                            try {
+                                context.startActivity(dialIntent)
+                            } catch (_: Exception) {
+                                suppressNextBackgroundLock = false
+                            }
+                        }
                     )
                 }
             }
@@ -499,6 +663,19 @@ fun CashPointApp(
                 viewModel.validateDepotTransaction(validatedTx, fraisJ)
             },
             onDismiss = { validatingTransaction = null }
+        )
+    }
+
+    if (showResetPinAfterRecovery) {
+        PinSetupDialog(
+            title = "Hanova kaody vaovao (4 isa)",
+            onDismiss = { showResetPinAfterRecovery = false },
+            onConfirmPin = { newPin ->
+                appLockManager.changePin(newPin)
+                isLockEnabled = true
+                showResetPinAfterRecovery = false
+                viewModel.postStatusMessage("Voatahiry ny kaody hidiny vaovao!")
+            }
         )
     }
 }

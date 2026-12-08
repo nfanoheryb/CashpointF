@@ -7,8 +7,11 @@ import com.example.data.local.FeeBracketEntity
 import com.example.data.local.MvolaDao
 import com.example.data.local.MvolaTransactionEntity
 import com.example.data.local.OperatorType
+import com.example.data.local.ShopProfileStore
 import com.example.data.local.TransactionType
 import com.example.data.repository.CashPointRepository
+import com.example.ui.model.Formatters
+import com.example.ui.model.PeriodMode
 import com.example.ui.viewmodel.CashPointViewModel
 import com.example.ui.viewmodel.OperatorFilter
 import com.example.ui.viewmodel.TypeFilter
@@ -219,5 +222,116 @@ class CashPointRepositoryAndViewModelTest {
         val summary = repository.ingestSmsMessages(listOf(mergedBody to now))
         assertEquals(2, summary.parsedCount)
         assertEquals(2, summary.insertedCount)
+    }
+
+    @Test
+    fun `viewmodel calculates combined 3-operator solde, yesterday vs today percentage, and date filter`() = runTest {
+        val now = 1_765_000_000_000L
+        val (todayStart, _) = Formatters.periodBounds(PeriodMode.DAILY, 0, now)
+        val (yesterdayStart, _) = Formatters.periodBounds(PeriodMode.DAILY, -1, now)
+
+        dao.insertTransactions(
+            listOf(
+                MvolaTransactionEntity(
+                    operator = OperatorType.MVOLA,
+                    type = TransactionType.RETRAIT,
+                    refId = "Y1",
+                    solde = 500_000L,
+                    name = "Omaly MVola",
+                    phoneNumber = "0341111111",
+                    dateText = "07/12/26",
+                    timeText = "10:00",
+                    amountH = 50_000L,
+                    bonusI = 500L,
+                    fraisJ = 0L,
+                    mandefaSyMakaK = 0L,
+                    vidinyMakaL = 0L,
+                    tombonyM = 500L,
+                    timestampMillis = yesterdayStart + 3_600_000L,
+                    rawSms = "raw"
+                ),
+                MvolaTransactionEntity(
+                    operator = OperatorType.ORANGE_MONEY,
+                    type = TransactionType.RETRAIT,
+                    refId = "Y2",
+                    solde = 300_000L,
+                    name = "Omaly Orange",
+                    phoneNumber = "0321111111",
+                    dateText = "07/12/26",
+                    timeText = "11:00",
+                    amountH = 20_000L,
+                    bonusI = 200L,
+                    fraisJ = 0L,
+                    mandefaSyMakaK = 0L,
+                    vidinyMakaL = 0L,
+                    tombonyM = 200L,
+                    timestampMillis = yesterdayStart + 7_200_000L,
+                    rawSms = "raw"
+                ),
+                MvolaTransactionEntity(
+                    operator = OperatorType.AIRTEL_MONEY,
+                    type = TransactionType.RETRAIT,
+                    refId = "Y3",
+                    solde = 200_000L,
+                    name = "Omaly Airtel",
+                    phoneNumber = "*33111111",
+                    dateText = "07/12/26",
+                    timeText = "12:00",
+                    amountH = 10_000L,
+                    bonusI = 100L,
+                    fraisJ = 0L,
+                    mandefaSyMakaK = 0L,
+                    vidinyMakaL = 0L,
+                    tombonyM = 100L,
+                    timestampMillis = yesterdayStart + 10_800_000L,
+                    rawSms = "raw"
+                ),
+                MvolaTransactionEntity(
+                    operator = OperatorType.MVOLA,
+                    type = TransactionType.RETRAIT,
+                    refId = "T1",
+                    solde = 600_000L,
+                    name = "Anio MVola",
+                    phoneNumber = "0342222222",
+                    dateText = "08/12/26",
+                    timeText = "09:00",
+                    amountH = 100_000L,
+                    bonusI = 1_000L,
+                    fraisJ = 0L,
+                    mandefaSyMakaK = 0L,
+                    vidinyMakaL = 0L,
+                    tombonyM = 1_000L,
+                    timestampMillis = todayStart + 3_600_000L,
+                    rawSms = "raw"
+                )
+            )
+        )
+
+        val viewModel = CashPointViewModel(repository, nowMillisProvider = { now })
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        val metrics = viewModel.uiState.value.metrics
+        assertEquals(600_000L, metrics.mvolaLatestSolde)
+        assertEquals(300_000L, metrics.orangeLatestSolde)
+        assertEquals(200_000L, metrics.airtelLatestSolde)
+        assertEquals(1_100_000L, metrics.combinedSoldeToday)
+        assertEquals(1_000_000L, metrics.combinedSoldeYesterday)
+        assertEquals(100_000L, metrics.soldeDiffVsYesterday)
+        assertEquals(10.0, metrics.soldePercentVsYesterday ?: 0.0, 0.001)
+        assertEquals("+10%", Formatters.formatSignedPercent(metrics.soldePercentVsYesterday!!))
+
+        // Filter ledger by yesterday's date
+        viewModel.setSelectedDateStartMillis(yesterdayStart)
+        advanceUntilIdle()
+        assertEquals(3, viewModel.uiState.value.filteredTransactions.size)
+
+        // Filter ledger by today's date
+        viewModel.setSelectedDateStartMillis(todayStart)
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
+        assertEquals("T1", viewModel.uiState.value.filteredTransactions.first().refId)
+
+        collectJob.cancel()
     }
 }

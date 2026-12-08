@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,14 +24,24 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -44,13 +56,21 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.MvolaTransactionEntity
 import com.example.ui.model.Formatters
+import com.example.ui.model.PeriodMode
 import com.example.ui.theme.DepotEmerald
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.RetraitAmber
@@ -67,10 +88,12 @@ import com.example.ui.viewmodel.LedgerViewMode
 import com.example.ui.viewmodel.OperatorFilter
 import com.example.ui.viewmodel.TypeFilter
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LedgerScreen(
     uiState: CashPointUiState,
     onSearchQueryChange: (String) -> Unit,
+    onSelectDateStartMillis: (Long?) -> Unit,
     onSelectOperatorFilter: (OperatorFilter) -> Unit,
     onSelectTypeFilter: (TypeFilter) -> Unit,
     onSelectViewMode: (LedgerViewMode) -> Unit,
@@ -80,6 +103,11 @@ fun LedgerScreen(
     onSelectTransaction: (MvolaTransactionEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showDateMenu by remember { mutableStateOf(false) }
+    val todayStart = remember { Formatters.periodBounds(PeriodMode.DAILY, 0).first }
+    val yesterdayStart = remember { Formatters.periodBounds(PeriodMode.DAILY, -1).first }
+    val descFilterDate = stringResource(R.string.desc_filter_date)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -133,32 +161,210 @@ fun LedgerScreen(
             }
         }
 
-        OutlinedTextField(
-            value = uiState.searchQuery,
-            onValueChange = onSearchQueryChange,
+        // Single-row compact search field + inline Daty dropdown trigger
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .testTag("ledger_search_input"),
-            singleLine = true,
-            leadingIcon = {
-                Icon(Icons.Filled.Search, contentDescription = null)
-            },
-            trailingIcon = {
-                if (uiState.searchQuery.isNotEmpty()) {
-                    IconButton(
-                        onClick = { onSearchQueryChange("") },
-                        modifier = Modifier.testTag("ledger_clear_search_button")
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = uiState.searchQuery,
+                onValueChange = onSearchQueryChange,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("ledger_search_input"),
+                singleLine = true,
+                leadingIcon = {
+                    Icon(Icons.Filled.Search, contentDescription = null)
+                },
+                trailingIcon = {
+                    if (uiState.searchQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = { onSearchQueryChange("") },
+                            modifier = Modifier.testTag("ledger_clear_search_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Clear,
+                                contentDescription = stringResource(R.string.desc_clear_search)
+                            )
+                        }
+                    }
+                },
+                placeholder = {
+                    Text(
+                        text = "Hitady anarana, ref...",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            )
+
+            Box {
+                val selectedDate = uiState.selectedDateStartMillis
+                val isDateSelected = selectedDate != null
+                val dateButtonLabel = when (selectedDate) {
+                    null -> "Daty"
+                    todayStart -> "Anio"
+                    yesterdayStart -> "Omaly"
+                    else -> Formatters.formatCompactDate(selectedDate)
+                }
+                Surface(
+                    onClick = { showDateMenu = true },
+                    shape = MaterialTheme.shapes.small,
+                    color = if (isDateSelected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isDateSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outline
+                        }
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 52.dp)
+                        .minimumInteractiveComponentSize()
+                        .semantics { contentDescription = descFilterDate }
+                        .testTag("ledger_date_picker_chip")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Clear,
-                            contentDescription = stringResource(R.string.desc_clear_search)
+                            imageVector = Icons.Filled.DateRange,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (isDateSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                        Text(
+                            text = dateButtonLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isDateSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            maxLines = 1
                         )
                     }
                 }
-            },
-            placeholder = { Text("Hitady Anarana, Laharana, na Ref...") }
-        )
+
+                DropdownMenu(
+                    expanded = showDateMenu,
+                    onDismissRequest = { showDateMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Anio") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Today,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = if (selectedDate == todayStart) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            showDateMenu = false
+                            onSelectDateStartMillis(if (selectedDate == todayStart) null else todayStart)
+                        },
+                        modifier = Modifier.testTag("ledger_date_today_chip")
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Omaly") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.History,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = if (selectedDate == yesterdayStart) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            showDateMenu = false
+                            onSelectDateStartMillis(if (selectedDate == yesterdayStart) null else yesterdayStart)
+                        },
+                        modifier = Modifier.testTag("ledger_date_yesterday_chip")
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            val isCustom = selectedDate != null &&
+                                selectedDate != todayStart &&
+                                selectedDate != yesterdayStart
+                            Text(
+                                if (isCustom) {
+                                    "Kalandrie (${Formatters.formatShortDate(selectedDate)})"
+                                } else {
+                                    "Hisafidy amin'ny kalandrie"
+                                }
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.CalendarMonth,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            showDateMenu = false
+                            showDatePicker = true
+                        },
+                        modifier = Modifier.testTag("ledger_date_calendar_item")
+                    )
+                    if (selectedDate != null) {
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Daty rehetra (Esory)") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Clear,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showDateMenu = false
+                                onSelectDateStartMillis(null)
+                            },
+                            modifier = Modifier.testTag("ledger_clear_date_chip")
+                        )
+                    }
+                }
+            }
+        }
 
         // Operator filter chips
         LazyRow(
@@ -257,11 +463,13 @@ fun LedgerScreen(
                             Text("Coller SMS")
                         }
                         if (uiState.searchQuery.isNotEmpty() ||
+                            uiState.selectedDateStartMillis != null ||
                             uiState.typeFilter != TypeFilter.ALL ||
                             uiState.ledgerOperatorFilter != OperatorFilter.ALL
                         ) {
                             OutlinedButton(onClick = {
                                 onSearchQueryChange("")
+                                onSelectDateStartMillis(null)
                                 onSelectOperatorFilter(OperatorFilter.ALL)
                                 onSelectTypeFilter(TypeFilter.ALL)
                             }) {
@@ -286,6 +494,37 @@ fun LedgerScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
+    }
+
+    if (showDatePicker) {
+        val initialUtcMillis = uiState.selectedDateStartMillis?.let {
+            Formatters.localDayStartToUtcPickerMillis(it)
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialUtcMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val pickedUtc = datePickerState.selectedDateMillis
+                        onSelectDateStartMillis(
+                            pickedUtc?.let { Formatters.utcPickerMillisToLocalDayStart(it) }
+                        )
+                        showDatePicker = false
+                    },
+                    modifier = Modifier.testTag("ledger_date_picker_confirm")
+                ) {
+                    Text("Ekena")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Aoka ihany")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
         }
     }
 }

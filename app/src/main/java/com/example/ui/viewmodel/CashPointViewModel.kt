@@ -67,6 +67,14 @@ data class DashboardMetrics(
     val totalBonus: Long = 0L,
     val totalFrais: Long = 0L,
     val latestSolde: Long? = null,
+    val mvolaLatestSolde: Long? = null,
+    val orangeLatestSolde: Long? = null,
+    val airtelLatestSolde: Long? = null,
+    val combinedSoldeToday: Long = 0L,
+    val hasAnyCombinedSolde: Boolean = false,
+    val combinedSoldeYesterday: Long? = null,
+    val soldeDiffVsYesterday: Long? = null,
+    val soldePercentVsYesterday: Double? = null,
     val depotPercent: Int = 0,
     val retraitPercent: Int = 0,
     val comparisonSummary: String = "Tsy mbola misy fifanakalozana",
@@ -82,6 +90,7 @@ data class CashPointUiState(
     val pendingValidationTransactions: List<MvolaTransactionEntity> = emptyList(),
     val allTransactionsCount: Int = 0,
     val searchQuery: String = "",
+    val selectedDateStartMillis: Long? = null,
     val ledgerOperatorFilter: OperatorFilter = OperatorFilter.ALL,
     val typeFilter: TypeFilter = TypeFilter.ALL,
     val ledgerViewMode: LedgerViewMode = LedgerViewMode.TABLE,
@@ -97,6 +106,7 @@ private data class FilterState(
     val periodOffset: Int = 0,
     val dashboardOperatorFilter: OperatorFilter = OperatorFilter.ALL,
     val searchQuery: String = "",
+    val selectedDateStartMillis: Long? = null,
     val ledgerOperatorFilter: OperatorFilter = OperatorFilter.ALL,
     val typeFilter: TypeFilter = TypeFilter.ALL,
     val ledgerViewMode: LedgerViewMode = LedgerViewMode.TABLE,
@@ -105,7 +115,8 @@ private data class FilterState(
 )
 
 class CashPointViewModel(
-    private val repository: CashPointRepository
+    private val repository: CashPointRepository,
+    private val nowMillisProvider: () -> Long = { System.currentTimeMillis() }
 ) : ViewModel() {
 
     private val filterState = MutableStateFlow(FilterState())
@@ -122,21 +133,26 @@ class CashPointViewModel(
         repository.factureBrackets,
         filterState
     ) { transactions, brackets, factureBrackets, filters ->
-        val (startMillis, endMillis) = Formatters.periodBounds(filters.periodMode, filters.periodOffset)
+        val nowMillis = nowMillisProvider()
+        val (startMillis, endMillis) = Formatters.periodBounds(filters.periodMode, filters.periodOffset, nowMillis)
         val periodTx = transactions.filter { tx ->
             tx.timestampMillis in startMillis until endMillis &&
                 matchesOperator(tx, filters.dashboardOperatorFilter)
         }
         val operatorScopedAll = transactions.filter { matchesOperator(it, filters.dashboardOperatorFilter) }
         val metrics = computeMetrics(
-            periodLabel = Formatters.periodDisplayLabel(filters.periodMode, filters.periodOffset),
+            periodLabel = Formatters.periodDisplayLabel(filters.periodMode, filters.periodOffset, nowMillis),
             periodTransactions = periodTx,
-            allOperatorTransactions = operatorScopedAll
+            allOperatorTransactions = operatorScopedAll,
+            allTransactions = transactions,
+            nowMillis = nowMillis
         )
 
         val pendingList = transactions.filter { it.needsValidation }
 
         val query = filters.searchQuery.trim().lowercase()
+        val dateStart = filters.selectedDateStartMillis
+        val dateEnd = dateStart?.let { Formatters.dayEndFromStart(it) }
         val filtered = transactions.filter { tx ->
             val matchesOp = matchesOperator(tx, filters.ledgerOperatorFilter)
             val matchesType = when (filters.typeFilter) {
@@ -149,13 +165,16 @@ class CashPointViewModel(
                 TypeFilter.TRANSFERT_MIVOAKA -> tx.type == TransactionType.TRANSFERT_MIVOAKA
                 TypeFilter.PENDING_VALIDATION -> tx.needsValidation
             }
+            val matchesDate = dateStart == null || dateEnd == null ||
+                tx.timestampMillis in dateStart until dateEnd
             val matchesQuery = query.isEmpty() ||
                 tx.name.lowercase().contains(query) ||
                 tx.phoneNumber.lowercase().contains(query) ||
                 tx.refId.lowercase().contains(query) ||
+                tx.dateText.lowercase().contains(query) ||
                 tx.operator.label.lowercase().contains(query) ||
                 tx.rawSms.lowercase().contains(query)
-            matchesOp && matchesType && matchesQuery
+            matchesOp && matchesType && matchesDate && matchesQuery
         }
 
         CashPointUiState(
@@ -167,6 +186,7 @@ class CashPointViewModel(
             pendingValidationTransactions = pendingList,
             allTransactionsCount = transactions.size,
             searchQuery = filters.searchQuery,
+            selectedDateStartMillis = filters.selectedDateStartMillis,
             ledgerOperatorFilter = filters.ledgerOperatorFilter,
             typeFilter = filters.typeFilter,
             ledgerViewMode = filters.ledgerViewMode,
@@ -194,7 +214,9 @@ class CashPointViewModel(
     private fun computeMetrics(
         periodLabel: String,
         periodTransactions: List<MvolaTransactionEntity>,
-        allOperatorTransactions: List<MvolaTransactionEntity>
+        allOperatorTransactions: List<MvolaTransactionEntity>,
+        allTransactions: List<MvolaTransactionEntity>,
+        nowMillis: Long
     ): DashboardMetrics {
         var totalDepot = 0L
         var depotCount = 0
@@ -269,6 +291,46 @@ class CashPointViewModel(
 
         val latestSolde = periodTransactions.firstOrNull()?.solde ?: allOperatorTransactions.firstOrNull()?.solde
 
+        val (todayStart, todayEnd) = Formatters.periodBounds(PeriodMode.DAILY, 0, nowMillis)
+        val mvolaLatest = allTransactions.firstOrNull {
+            it.operator == OperatorType.MVOLA && it.timestampMillis < todayEnd
+        }?.solde ?: allTransactions.firstOrNull { it.operator == OperatorType.MVOLA }?.solde
+        val orangeLatest = allTransactions.firstOrNull {
+            it.operator == OperatorType.ORANGE_MONEY && it.timestampMillis < todayEnd
+        }?.solde ?: allTransactions.firstOrNull { it.operator == OperatorType.ORANGE_MONEY }?.solde
+        val airtelLatest = allTransactions.firstOrNull {
+            it.operator == OperatorType.AIRTEL_MONEY && it.timestampMillis < todayEnd
+        }?.solde ?: allTransactions.firstOrNull { it.operator == OperatorType.AIRTEL_MONEY }?.solde
+
+        val hasAnySolde = mvolaLatest != null || orangeLatest != null || airtelLatest != null
+        val combinedToday = (mvolaLatest ?: 0L) + (orangeLatest ?: 0L) + (airtelLatest ?: 0L)
+
+        val mvolaYesterday = allTransactions.firstOrNull {
+            it.operator == OperatorType.MVOLA && it.timestampMillis < todayStart
+        }?.solde
+        val orangeYesterday = allTransactions.firstOrNull {
+            it.operator == OperatorType.ORANGE_MONEY && it.timestampMillis < todayStart
+        }?.solde
+        val airtelYesterday = allTransactions.firstOrNull {
+            it.operator == OperatorType.AIRTEL_MONEY && it.timestampMillis < todayStart
+        }?.solde
+        val hasYesterdaySolde = mvolaYesterday != null || orangeYesterday != null || airtelYesterday != null
+        val combinedYesterday = if (hasYesterdaySolde) {
+            (mvolaYesterday ?: 0L) + (orangeYesterday ?: 0L) + (airtelYesterday ?: 0L)
+        } else {
+            null
+        }
+        val soldeDiff = if (hasAnySolde && combinedYesterday != null) {
+            combinedToday - combinedYesterday
+        } else {
+            null
+        }
+        val soldePercent = if (soldeDiff != null && combinedYesterday != null && combinedYesterday > 0L) {
+            (soldeDiff * 100.0) / combinedYesterday.toDouble()
+        } else {
+            null
+        }
+
         return DashboardMetrics(
             periodLabel = periodLabel,
             totalDepot = totalDepot,
@@ -291,6 +353,14 @@ class CashPointViewModel(
             totalBonus = totalBonus,
             totalFrais = totalFrais,
             latestSolde = latestSolde,
+            mvolaLatestSolde = mvolaLatest,
+            orangeLatestSolde = orangeLatest,
+            airtelLatestSolde = airtelLatest,
+            combinedSoldeToday = combinedToday,
+            hasAnyCombinedSolde = hasAnySolde,
+            combinedSoldeYesterday = combinedYesterday,
+            soldeDiffVsYesterday = soldeDiff,
+            soldePercentVsYesterday = soldePercent,
             depotPercent = depotPct,
             retraitPercent = retraitPct,
             comparisonSummary = comparisonSummary,
@@ -320,6 +390,10 @@ class CashPointViewModel(
 
     fun setSearchQuery(query: String) {
         filterState.update { it.copy(searchQuery = query) }
+    }
+
+    fun setSelectedDateStartMillis(dayStartMillis: Long?) {
+        filterState.update { it.copy(selectedDateStartMillis = dayStartMillis) }
     }
 
     fun setTypeFilter(filter: TypeFilter) {
