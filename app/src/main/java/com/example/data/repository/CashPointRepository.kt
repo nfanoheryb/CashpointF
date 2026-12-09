@@ -12,6 +12,8 @@ import com.example.data.parser.MvolaSmsParser
 import com.example.data.parser.ParsedSms
 import com.example.data.parser.ProfitCalculator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class ImportSummary(
     val parsedCount: Int,
@@ -28,16 +30,38 @@ data class RestoreSummary(
 
 class CashPointRepository(private val dao: MvolaDao) {
 
+    private val bracketsSeedMutex = Mutex()
+
     val allTransactions: Flow<List<MvolaTransactionEntity>> = dao.observeAllTransactions()
     val feeBrackets: Flow<List<FeeBracketEntity>> = dao.observeFeeBrackets()
     val factureBrackets: Flow<List<FactureBracketEntity>> = dao.observeFactureBrackets()
 
     suspend fun ensureDefaultFeeBrackets() {
-        if (dao.countFeeBrackets() == 0) {
-            dao.insertFeeBrackets(DefaultFeeBrackets.ALL)
-        }
-        if (dao.countFactureBrackets() == 0) {
-            dao.insertFactureBrackets(DefaultFactureBrackets.ALL)
+        bracketsSeedMutex.withLock {
+            if (dao.countFeeBrackets() == 0) {
+                dao.insertFeeBrackets(DefaultFeeBrackets.ALL)
+            } else {
+                val existingFee = dao.getFeeBracketsOnce()
+                val seenFee = HashSet<String>()
+                for (item in existingFee) {
+                    val key = "${item.minAmount}:${item.maxAmount}:${item.mandefaSyMakaK}:${item.vidinyMakaL}"
+                    if (!seenFee.add(key)) {
+                        dao.deleteFeeBracketById(item.id)
+                    }
+                }
+            }
+            if (dao.countFactureBrackets() == 0) {
+                dao.insertFactureBrackets(DefaultFactureBrackets.ALL)
+            } else {
+                val existingFacture = dao.getFactureBracketsOnce()
+                val seenFacture = HashSet<String>()
+                for (item in existingFacture) {
+                    val key = "${item.minAmount}:${item.maxAmount}:${item.bonusI}:${item.vidinyMandefaJ}"
+                    if (!seenFacture.add(key)) {
+                        dao.deleteFactureBracketById(item.id)
+                    }
+                }
+            }
         }
     }
 
@@ -118,8 +142,10 @@ class CashPointRepository(private val dao: MvolaDao) {
     suspend fun recalculateAllDepotProfits(): Int {
         val brackets = dao.getFeeBracketsOnce()
         val depots = dao.getTransactionsByTypeOnce(TransactionType.DEPOT)
-        if (depots.isEmpty()) return 0
-        val updated = depots.map { ProfitCalculator.recalculateDepot(it, brackets) }
+        val transfers = dao.getTransactionsByTypeOnce(TransactionType.TRANSFERT_MIVOAKA)
+        val targets = depots + transfers
+        if (targets.isEmpty()) return 0
+        val updated = targets.map { ProfitCalculator.recalculateDepot(it, brackets) }
         dao.updateTransactions(updated)
         return updated.size
     }

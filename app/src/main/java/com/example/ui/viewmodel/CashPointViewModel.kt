@@ -124,6 +124,8 @@ class CashPointViewModel(
     init {
         viewModelScope.launch {
             repository.ensureDefaultFeeBrackets()
+            repository.recalculateAllDepotProfits()
+            repository.recalculateAllFactureProfits()
         }
     }
 
@@ -411,8 +413,9 @@ class CashPointViewModel(
     fun validateDepotTransaction(tx: MvolaTransactionEntity, fraisJ: Long) {
         viewModelScope.launch {
             repository.validateDepotTransaction(tx, fraisJ)
+            val kind = if (tx.type == TransactionType.TRANSFERT_MIVOAKA) "Afindra" else "Dépôt"
             filterState.update {
-                it.copy(statusMessage = "Voamarina ny Dépôt ${tx.operator.shortLabel} (${tx.refId}).")
+                it.copy(statusMessage = "Voamarina ny $kind ${tx.operator.shortLabel} (${tx.refId}).")
             }
         }
     }
@@ -488,7 +491,7 @@ class CashPointViewModel(
         viewModelScope.launch {
             repository.saveFeeBracket(bracket)
             val updatedCount = repository.recalculateAllDepotProfits()
-            val suffix = if (updatedCount > 0) " ($updatedCount Dépôt nohavaozina kajy)" else ""
+            val suffix = if (updatedCount > 0) " ($updatedCount Dépôt/Afindra nohavaozina kajy)" else ""
             filterState.update { it.copy(statusMessage = "Voatahiry ny sokajy sarany$suffix.") }
         }
     }
@@ -504,7 +507,7 @@ class CashPointViewModel(
         viewModelScope.launch {
             repository.resetFeeBracketsToDefault()
             val updatedCount = repository.recalculateAllDepotProfits()
-            val suffix = if (updatedCount > 0) " ($updatedCount Dépôt nohavaozina kajy)" else ""
+            val suffix = if (updatedCount > 0) " ($updatedCount Dépôt/Afindra nohavaozina kajy)" else ""
             filterState.update { it.copy(statusMessage = "Naverina ny tabilao sarany fototra$suffix.") }
         }
     }
@@ -515,7 +518,7 @@ class CashPointViewModel(
             val factureCount = repository.recalculateAllFactureProfits()
             filterState.update {
                 it.copy(
-                    statusMessage = "Vita ny kajy vaovao: Dépôt $depotCount, Faktiora $factureCount."
+                    statusMessage = "Vita ny kajy vaovao: Dépôt/Afindra $depotCount, Faktiora $factureCount."
                 )
             }
         }

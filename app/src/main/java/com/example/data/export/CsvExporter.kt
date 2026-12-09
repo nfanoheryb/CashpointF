@@ -16,7 +16,7 @@ object CsvExporter {
         "Ora",
         "Vola (H)",
         "Bonus (I)",
-        "Frais (J)",
+        "Vola miala (J)",
         "Mandefa sy maka (K)",
         "Vidiny maka (L)",
         "Tombony (M)",

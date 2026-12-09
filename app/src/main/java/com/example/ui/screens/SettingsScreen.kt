@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Restore
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
@@ -108,6 +111,9 @@ fun SettingsScreen(
     var editingFactureBracket by remember { mutableStateOf<FactureBracketEntity?>(null) }
     var showAddFactureDialog by remember { mutableStateOf(false) }
     var showResetFactureConfirm by remember { mutableStateOf(false) }
+
+    var showFeeBracketsTable by remember { mutableStateOf(false) }
+    var showFactureBracketsTable by remember { mutableStateOf(false) }
 
     var shopNameInput by remember(shopName) { mutableStateOf(shopName) }
     var shopPhoneInput by remember(shopPhone) { mutableStateOf(shopPhone) }
@@ -356,58 +362,95 @@ fun SettingsScreen(
                 )
             }
 
-            // Fee Brackets Header + Controls
+            // Fee Brackets Toggle Card + Collapsible Table
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                ElevatedCard(
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Tabilao sarany ho an'ny Dépôt",
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Text(
-                                text = "Sokajy miisa ${uiState.feeBrackets.size} (Vola H → K sy L)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Button(
-                            onClick = { showAddDialog = true },
-                            modifier = Modifier.testTag("add_fee_bracket_button")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = stringResource(R.string.desc_add_bracket),
+                                imageVector = Icons.Filled.TableChart,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Tabilao sarany (Dépôt & Afindra)",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = "Sokajy miisa ${uiState.feeBrackets.size} (Vola H → K sy L)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        FilledTonalButton(
+                            onClick = { showFeeBracketsTable = !showFeeBracketsTable },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("toggle_fee_brackets_button")
+                        ) {
+                            Icon(
+                                imageVector = if (showFeeBracketsTable) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Hanampy")
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (showFeeBracketsTable) "Hidio ny tabilao" else "Sokafy ny tabilao")
                         }
                     }
+                }
+            }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onRecalculateDepotProfits,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("recalculate_profits_button")
+            if (showFeeBracketsTable) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Filled.Calculate, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Hamerina kajy", maxLines = 1)
+                            Button(
+                                onClick = { showAddDialog = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("add_fee_bracket_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = stringResource(R.string.desc_add_bracket),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Hanampy", maxLines = 1)
+                            }
+
+                            OutlinedButton(
+                                onClick = onRecalculateDepotProfits,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("recalculate_profits_button")
+                            ) {
+                                Icon(Icons.Filled.Calculate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Hamerina kajy", maxLines = 1)
+                            }
                         }
 
                         OutlinedButton(
                             onClick = { showResetConfirm = true },
                             modifier = Modifier
-                                .weight(1f)
+                                .fillMaxWidth()
                                 .testTag("reset_fee_brackets_button")
                         ) {
                             Icon(
@@ -416,149 +459,188 @@ fun SettingsScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Tabilao fototra", maxLines = 1)
+                            Text("Avereno ny tabilao fototra", maxLines = 1)
                         }
                     }
                 }
-            }
 
-            item {
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "Vola H (Ar)",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.weight(1.6f)
-                        )
-                        Text(
-                            text = "K",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.weight(0.8f)
-                        )
-                        Text(
-                            text = "L",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.weight(0.8f)
-                        )
-                        Spacer(Modifier.width(88.dp))
-                    }
-                }
-            }
-
-            items(
-                items = uiState.feeBrackets,
-                key = { it.id }
-            ) { bracket ->
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = MaterialTheme.shapes.small,
-                    tonalElevation = 1.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("fee_bracket_row_${bracket.id}")
-                ) {
-                    Column {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${Formatters.formatNumber(bracket.minAmount)} – ${Formatters.formatNumber(bracket.maxAmount)}",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.Medium
-                                ),
+                                text = "Vola H (Ar)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.weight(1.6f)
                             )
                             Text(
-                                text = Formatters.formatNumber(bracket.mandefaSyMakaK),
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
+                                text = "K",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.weight(0.8f)
                             )
                             Text(
-                                text = Formatters.formatNumber(bracket.vidinyMakaL),
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
-                                color = MaterialTheme.colorScheme.secondary,
+                                text = "L",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.weight(0.8f)
                             )
-                            IconButton(
-                                onClick = { editingBracket = bracket },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("edit_bracket_${bracket.id}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Edit,
-                                    contentDescription = stringResource(R.string.desc_edit),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = { onDeleteFeeBracket(bracket.id) },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("delete_bracket_${bracket.id}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Delete,
-                                    contentDescription = stringResource(R.string.desc_delete),
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                            Spacer(Modifier.width(88.dp))
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
+                }
+
+                items(
+                    items = uiState.feeBrackets,
+                    key = { it.id }
+                ) { bracket ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = MaterialTheme.shapes.small,
+                        tonalElevation = 1.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("fee_bracket_row_${bracket.id}")
+                    ) {
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${Formatters.formatNumber(bracket.minAmount)} – ${Formatters.formatNumber(bracket.maxAmount)}",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    modifier = Modifier.weight(1.6f)
+                                )
+                                Text(
+                                    text = Formatters.formatNumber(bracket.mandefaSyMakaK),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(0.8f)
+                                )
+                                Text(
+                                    text = Formatters.formatNumber(bracket.vidinyMakaL),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.weight(0.8f)
+                                )
+                                IconButton(
+                                    onClick = { editingBracket = bracket },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("edit_bracket_${bracket.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Edit,
+                                        contentDescription = stringResource(R.string.desc_edit),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onDeleteFeeBracket(bracket.id) },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("delete_bracket_${bracket.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Delete,
+                                        contentDescription = stringResource(R.string.desc_delete),
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        }
                     }
                 }
             }
 
-            // MVola Facture Fee Brackets Section
+            // MVola & Orange Facture Fee Brackets Toggle Card + Collapsible Table
             item {
-                Spacer(Modifier.height(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ElevatedCard(
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.TableChart,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Tabilao Faktiora (MVola & Orange)",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = "Sokajy miisa ${uiState.factureBrackets.size} (Tombony M = I - J, Vola miala J = 500 Ar)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        FilledTonalButton(
+                            onClick = { showFactureBracketsTable = !showFactureBracketsTable },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("toggle_facture_brackets_button")
+                        ) {
+                            Icon(
+                                imageVector = if (showFactureBracketsTable) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (showFactureBracketsTable) "Hidio ny tabilao" else "Sokafy ny tabilao")
+                        }
+                    }
+                }
+            }
+
+            if (showFactureBracketsTable) {
+                item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Tabilao sarany Faktiora (MVola)",
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Text(
-                                text = "Sokajy miisa ${uiState.factureBrackets.size} (Vola H → Tombony I & J = 500 Ar)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                         Button(
                             onClick = { showAddFactureDialog = true },
-                            modifier = Modifier.testTag("add_facture_bracket_button")
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("add_facture_bracket_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Add,
@@ -566,137 +648,137 @@ fun SettingsScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text("Hanampy")
+                            Text("Hanampy", maxLines = 1)
+                        }
+
+                        OutlinedButton(
+                            onClick = { showResetFactureConfirm = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("reset_facture_brackets_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.RestartAlt,
+                                contentDescription = stringResource(R.string.desc_reset_brackets),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("Tabilao fototra", maxLines = 1)
                         }
                     }
-
-                    OutlinedButton(
-                        onClick = { showResetFactureConfirm = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("reset_facture_brackets_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.RestartAlt,
-                            contentDescription = stringResource(R.string.desc_reset_brackets),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Avereno ny tabilao Faktiora fototra")
-                    }
                 }
-            }
 
-            item {
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "Vola H (Ar)",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.weight(1.6f)
-                        )
-                        Text(
-                            text = "Bonus (I)",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.weight(0.8f)
-                        )
-                        Text(
-                            text = "Sarany (J)",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.weight(0.8f)
-                        )
-                        Spacer(Modifier.width(88.dp))
-                    }
-                }
-            }
-
-            items(
-                items = uiState.factureBrackets,
-                key = { "facture_${it.id}" }
-            ) { bracket ->
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = MaterialTheme.shapes.small,
-                    tonalElevation = 1.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("facture_bracket_row_${bracket.id}")
-                ) {
-                    Column {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${Formatters.formatNumber(bracket.minAmount)} – ${Formatters.formatNumber(bracket.maxAmount)}",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.Medium
-                                ),
+                                text = "Vola H (Ar)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.weight(1.6f)
                             )
                             Text(
-                                text = Formatters.formatNumber(bracket.bonusI),
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
+                                text = "Bonus (I)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.weight(0.8f)
                             )
                             Text(
-                                text = Formatters.formatNumber(bracket.vidinyMandefaJ),
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
-                                color = MaterialTheme.colorScheme.secondary,
+                                text = "Vola miala (J)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.weight(0.8f)
                             )
-                            IconButton(
-                                onClick = { editingFactureBracket = bracket },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("edit_facture_bracket_${bracket.id}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Edit,
-                                    contentDescription = stringResource(R.string.desc_edit),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = { onDeleteFactureBracket(bracket.id) },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("delete_facture_bracket_${bracket.id}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Delete,
-                                    contentDescription = stringResource(R.string.desc_delete),
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                            Spacer(Modifier.width(88.dp))
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
+                }
+
+                items(
+                    items = uiState.factureBrackets,
+                    key = { "facture_${it.id}" }
+                ) { bracket ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = MaterialTheme.shapes.small,
+                        tonalElevation = 1.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("facture_bracket_row_${bracket.id}")
+                    ) {
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${Formatters.formatNumber(bracket.minAmount)} – ${Formatters.formatNumber(bracket.maxAmount)}",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    modifier = Modifier.weight(1.6f)
+                                )
+                                Text(
+                                    text = Formatters.formatNumber(bracket.bonusI),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(0.8f)
+                                )
+                                Text(
+                                    text = Formatters.formatNumber(bracket.vidinyMandefaJ),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.weight(0.8f)
+                                )
+                                IconButton(
+                                    onClick = { editingFactureBracket = bracket },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("edit_facture_bracket_${bracket.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Edit,
+                                        contentDescription = stringResource(R.string.desc_edit),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onDeleteFactureBracket(bracket.id) },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("delete_facture_bracket_${bracket.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Delete,
+                                        contentDescription = stringResource(R.string.desc_delete),
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        }
                     }
                 }
             }
@@ -787,7 +869,7 @@ fun SettingsScreen(
             onDismissRequest = { showResetConfirm = false },
             title = { Text("Hamerina ny tabilao fototra?") },
             text = {
-                Text("Ho averina amin'ny sokajy 13 fototra ny sarany Dépôt rehetra ary ho kajina indray ny Dépôt.")
+                Text("Ho averina amin'ny sokajy 13 fototra ny sarany rehetra ary ho kajina indray ny Dépôt sy Afindra.")
             },
             confirmButton = {
                 Button(onClick = {
@@ -892,7 +974,7 @@ private fun EditFactureBracketDialog(
                     OutlinedTextField(
                         value = iText,
                         onValueChange = { iText = it.filter(Char::isDigit); errorMsg = null },
-                        label = { Text("Tombony (I)") },
+                        label = { Text("Bonus (I)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -900,7 +982,7 @@ private fun EditFactureBracketDialog(
                     OutlinedTextField(
                         value = jText,
                         onValueChange = { jText = it.filter(Char::isDigit); errorMsg = null },
-                        label = { Text("Vidiny mandefa (J)") },
+                        label = { Text("Vola miala (J)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f)

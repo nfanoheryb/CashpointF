@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.MvolaTransactionEntity
+import com.example.data.local.TransactionType
 import com.example.ui.model.Formatters
 import com.example.ui.model.PeriodMode
 import com.example.ui.theme.DepotEmerald
@@ -483,6 +484,7 @@ fun LedgerScreen(
             when (uiState.ledgerViewMode) {
                 LedgerViewMode.TABLE -> ExcelLedgerTable(
                     transactions = uiState.filteredTransactions,
+                    onRequestValidate = onRequestValidate,
                     onSelectTransaction = onSelectTransaction,
                     modifier = Modifier.weight(1f)
                 )
@@ -532,6 +534,7 @@ fun LedgerScreen(
 @Composable
 private fun ExcelLedgerTable(
     transactions: List<MvolaTransactionEntity>,
+    onRequestValidate: (MvolaTransactionEntity) -> Unit,
     onSelectTransaction: (MvolaTransactionEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -572,7 +575,7 @@ private fun ExcelLedgerTable(
                 ExcelHeaderCell("Ora", 64.dp)
                 ExcelHeaderCell("Vola (H)", 106.dp, TextAlign.End)
                 ExcelHeaderCell("Bonus (I)", 94.dp, TextAlign.End)
-                ExcelHeaderCell("Frais (J)", 92.dp, TextAlign.End)
+                ExcelHeaderCell("Vola miala (J)", 110.dp, TextAlign.End)
                 ExcelHeaderCell("Mandefa/Maka (K)", 126.dp, TextAlign.End)
                 ExcelHeaderCell("Vidiny Maka (L)", 120.dp, TextAlign.End)
                 ExcelHeaderCell("Tombony (M)", 114.dp, TextAlign.End)
@@ -624,7 +627,7 @@ private fun ExcelLedgerTable(
                         ExcelMonoCell(tx.timeText, 64.dp, TextAlign.Start)
                         ExcelMonoCell(Formatters.formatNumber(tx.amountH), 106.dp, TextAlign.End, bold = true)
                         ExcelMonoCell(Formatters.formatNumber(tx.bonusI), 94.dp, TextAlign.End)
-                        ExcelMonoCell(Formatters.formatNumber(tx.fraisJ), 92.dp, TextAlign.End)
+                        ExcelMonoCell(Formatters.formatNumber(tx.fraisJ), 110.dp, TextAlign.End)
                         ExcelMonoCell(Formatters.formatNumber(tx.mandefaSyMakaK), 126.dp, TextAlign.End)
                         ExcelMonoCell(Formatters.formatNumber(tx.vidinyMakaL), 120.dp, TextAlign.End)
                         ExcelMonoCell(
@@ -634,12 +637,28 @@ private fun ExcelLedgerTable(
                             bold = true,
                             color = if (tx.tombonyM >= 0) DepotEmerald else MaterialTheme.colorScheme.error
                         )
-                        ExcelTextCell(
-                            text = if (tx.needsValidation) "Mila hamarinina" else "Voamarina",
-                            width = 118.dp,
-                            bold = tx.needsValidation,
-                            color = if (tx.needsValidation) RetraitAmber else DepotEmerald
-                        )
+                        if (tx.needsValidation) {
+                            Text(
+                                text = "Hamarino (J)",
+                                modifier = Modifier
+                                    .width(118.dp)
+                                    .clickable { onRequestValidate(tx) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .testTag("table_validate_${tx.refId}"),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = RetraitAmber,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else {
+                            ExcelTextCell(
+                                text = "Voamarina",
+                                width = 118.dp,
+                                bold = false,
+                                color = DepotEmerald
+                            )
+                        }
                     }
                     HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
                 }
@@ -655,7 +674,7 @@ private fun ExcelLedgerTable(
                 ExcelTextCell("TOTALY (${transactions.size})", 96.dp + 86.dp + 148.dp + 112.dp + 156.dp + 110.dp + 84.dp + 64.dp, bold = true)
                 ExcelMonoCell(Formatters.formatNumber(totalH), 106.dp, TextAlign.End, bold = true)
                 ExcelMonoCell(Formatters.formatNumber(totalI), 94.dp, TextAlign.End, bold = true)
-                ExcelMonoCell(Formatters.formatNumber(totalJ), 92.dp, TextAlign.End, bold = true)
+                ExcelMonoCell(Formatters.formatNumber(totalJ), 110.dp, TextAlign.End, bold = true)
                 ExcelMonoCell(Formatters.formatNumber(totalK), 126.dp, TextAlign.End, bold = true)
                 ExcelMonoCell(Formatters.formatNumber(totalL), 120.dp, TextAlign.End, bold = true)
                 ExcelMonoCell(
@@ -821,6 +840,11 @@ private fun LedgerCardsList(
                     }
 
                     if (tx.needsValidation) {
+                        val validateLabel = if (tx.type == TransactionType.TRANSFERT_MIVOAKA) {
+                            "Hamarino Afindra (Vola miala J)"
+                        } else {
+                            "Hamarino Dépôt (Vola miala J)"
+                        }
                         FilledTonalButton(
                             onClick = { onRequestValidate(tx) },
                             modifier = Modifier
@@ -829,7 +853,7 @@ private fun LedgerCardsList(
                         ) {
                             Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Hamarino Dépôt (Frais J)")
+                            Text(validateLabel)
                         }
                     }
 

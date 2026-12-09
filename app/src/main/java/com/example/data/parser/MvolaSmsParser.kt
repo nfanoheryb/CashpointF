@@ -38,7 +38,7 @@ object MvolaSmsParser {
     )
 
     private val mvolaTransfertEnvoiRegex = Regex(
-        """([\d \u00A0\u202F]+?)\s*Ar\s+envoy[eé]\s+[aà]\s+(?:(.+?)\s+)?\(?(\d{8,13})\)?\s+le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
+        """([\d \u00A0\u202F]+?)\s*Ar\s+envoy[eé]\s+[aà]\s+(?:(.+?)\s+)?\(?(\+?\d{8,13})\)?\s+le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
         RegexOption.IGNORE_CASE
     )
 
@@ -74,7 +74,7 @@ object MvolaSmsParser {
     )
 
     private val orangeTransfertEnvoiRegex = Regex(
-        """Votre\s+transfert\s+de\s+([\d \u00A0\u202F.,]+?)\s*Ar\s+vers\s+(?:le\s+)?(\*?\d{8,13})\s+est\s+r[eé]ussi""",
+        """(?:Votre\s+)?transfert\s+de\s+([\d \u00A0\u202F.,]+?)\s*Ar\s+(?:vers|au)\s+(?:le\s+)?(?:[^.\d]+?\s+)?\(?(\*?\+?\d{8,13})\)?\s+est\s+r[eé]ussi""",
         RegexOption.IGNORE_CASE
     )
 
@@ -100,7 +100,7 @@ object MvolaSmsParser {
     )
 
     private val airtelTransfertEnvoiRegex = Regex(
-        """Vous\s+avez\s+transf[eé]r[eé]\s+(?:Ar\s*([\d \u00A0\u202F.,]+)|([\d \u00A0\u202F.,]+?)\s*Ar)\s+au\s+(\*?\d{8,13})\b""",
+        """Vous\s+avez\s+transf[eé]r[eé]\s+(?:Ar\s*([\d \u00A0\u202F.,]+)|([\d \u00A0\u202F.,]+?)\s*Ar)\s+(?:au|vers)\s+(?:[^.\d]+?\s+)?(\*?\+?\d{8,13})\b""",
         RegexOption.IGNORE_CASE
     )
 
@@ -146,7 +146,7 @@ object MvolaSmsParser {
     )
 
     private val blockStartRegex = Regex(
-        """(?:^|[\r\n]+|\.\s+|(?<=Ref|ID|Trans\s?Id)[:\s]+[A-Za-z0-9._-]+\s+)\s*(?=Vous\s+avez\s+cr[eé]dit[eé]\b|Vous\s+avez\s+transf[eé]r[eé]\b|Vous\s+avez\s+re[cç]u\b|Votre\s+transfert\s+de\b|Votre\s+achat\s+de\s+cr[eé]dit\b|[\d \u00A0\u202F]+\s*Ar\s+(?:re[cç]u\s+de|envoy[eé]\s+[aà])\b|Achat\s+de\s+cr[eé]dit\b|D[eé]p[oô]t\s+de\b|Retrait\s+de\b|Paiement\s+[A-Za-z0-9]+\s+r[eé]ussi\b|Recharge\s+de\b)""",
+        """(?:^|[\r\n]+|\.\s+|(?<=Ref|ID|Trans\s?Id)[:\s]+[A-Za-z0-9._-]+\s+)\s*(?=Vous\s+avez\s+cr[eé]dit[eé]\b|Vous\s+avez\s+transf[eé]r[eé]\b|Vous\s+avez\s+re[cç]u\b|(?:Votre\s+)?transfert\s+de\b|Votre\s+achat\s+de\s+cr[eé]dit\b|[\d \u00A0\u202F]+\s*Ar\s+(?:re[cç]u\s+de|envoy[eé]\s+[aà])\b|Achat\s+de\s+cr[eé]dit\b|D[eé]p[oô]t\s+de\b|Retrait\s+de\b|Paiement\s+[A-Za-z0-9]+\s+r[eé]ussi\b|Recharge\s+de\b)""",
         RegexOption.IGNORE_CASE
     )
 
@@ -172,7 +172,9 @@ object MvolaSmsParser {
         val hasBonusOrCommission = bonusMatch != null
         val bonusI = extractMatchedAmount(bonusMatch) ?: 0L
         val solde = extractMatchedAmount(soldeRegex.find(normalized)) ?: 0L
-        val fraisJ = extractMatchedAmount(fraisRegex.find(normalized)) ?: 0L
+        val fraisMatch = fraisRegex.find(normalized)
+        val hasFraisInSms = fraisMatch != null
+        val fraisJ = extractMatchedAmount(fraisMatch) ?: 0L
         val raison = raisonRegex.find(normalized)?.groupValues?.get(1)?.trim()
 
         // 1. MVola Dépôt
@@ -259,7 +261,7 @@ object MvolaSmsParser {
                 amountH = amountH,
                 bonusI = 0L,
                 fraisJ = fraisJ,
-                needsValidation = false,
+                needsValidation = (fraisJ == 0L),
                 rawSms = trimmed
             )
         }
@@ -434,7 +436,7 @@ object MvolaSmsParser {
                 amountH = amountH,
                 bonusI = 0L,
                 fraisJ = fraisJ,
-                needsValidation = false,
+                needsValidation = (fraisJ == 0L),
                 rawSms = trimmed
             )
         }
@@ -562,7 +564,7 @@ object MvolaSmsParser {
                 amountH = amountH,
                 bonusI = 0L,
                 fraisJ = fraisJ,
-                needsValidation = false,
+                needsValidation = (fraisJ == 0L),
                 rawSms = trimmed
             )
         }

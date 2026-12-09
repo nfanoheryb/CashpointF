@@ -15,54 +15,8 @@ object ProfitCalculator {
         factureBrackets: List<FactureBracketEntity> = DefaultFactureBrackets.ALL
     ): MvolaTransactionEntity {
         return when (parsed.type) {
-            TransactionType.DEPOT -> {
-                if (parsed.fraisJ > 0L) {
-                    val bracket = findBracket(parsed.amountH, brackets)
-                    val k = bracket?.mandefaSyMakaK ?: 0L
-                    val l = bracket?.vidinyMakaL ?: 0L
-                    val tombonyM = k - l - parsed.fraisJ + parsed.bonusI
-                    MvolaTransactionEntity(
-                        operator = parsed.operator,
-                        type = parsed.type,
-                        refId = parsed.refId,
-                        solde = parsed.solde,
-                        name = parsed.name,
-                        phoneNumber = parsed.phoneNumber,
-                        dateText = parsed.dateText,
-                        timeText = parsed.timeText,
-                        timestampMillis = parsed.timestampMillis,
-                        amountH = parsed.amountH,
-                        bonusI = parsed.bonusI,
-                        fraisJ = parsed.fraisJ,
-                        mandefaSyMakaK = k,
-                        vidinyMakaL = l,
-                        tombonyM = tombonyM,
-                        needsValidation = parsed.needsValidation,
-                        rawSms = parsed.rawSms
-                    )
-                } else {
-                    // Raha tsisy J (J == 0), tsy miasa ny tabilao fa lay tombony operatera I no azo
-                    MvolaTransactionEntity(
-                        operator = parsed.operator,
-                        type = parsed.type,
-                        refId = parsed.refId,
-                        solde = parsed.solde,
-                        name = parsed.name,
-                        phoneNumber = parsed.phoneNumber,
-                        dateText = parsed.dateText,
-                        timeText = parsed.timeText,
-                        timestampMillis = parsed.timestampMillis,
-                        amountH = parsed.amountH,
-                        bonusI = parsed.bonusI,
-                        fraisJ = 0L,
-                        mandefaSyMakaK = 0L,
-                        vidinyMakaL = 0L,
-                        tombonyM = parsed.bonusI,
-                        needsValidation = parsed.needsValidation,
-                        rawSms = parsed.rawSms
-                    )
-                }
-            }
+            TransactionType.DEPOT,
+            TransactionType.TRANSFERT_MIVOAKA -> calculateWithFeeTable(parsed, brackets)
 
             TransactionType.RETRAIT -> {
                 MvolaTransactionEntity(
@@ -102,7 +56,7 @@ object ProfitCalculator {
                     bracket != null -> bracket.vidinyMandefaJ
                     else -> 500L
                 }
-                val tombonyM = bonusI + fraisJ
+                val tombonyM = bonusI - fraisJ
                 MvolaTransactionEntity(
                     operator = parsed.operator,
                     type = parsed.type,
@@ -125,8 +79,7 @@ object ProfitCalculator {
             }
 
             TransactionType.FAHANA,
-            TransactionType.TRANSFERT_MIDITRA,
-            TransactionType.TRANSFERT_MIVOAKA -> {
+            TransactionType.TRANSFERT_MIDITRA -> {
                 val tombonyM = parsed.bonusI - parsed.fraisJ
                 MvolaTransactionEntity(
                     operator = parsed.operator,
@@ -148,6 +101,58 @@ object ProfitCalculator {
                     rawSms = parsed.rawSms
                 )
             }
+        }
+    }
+
+    private fun calculateWithFeeTable(
+        parsed: ParsedSms,
+        brackets: List<FeeBracketEntity>
+    ): MvolaTransactionEntity {
+        return if (parsed.fraisJ > 0L) {
+            val bracket = findBracket(parsed.amountH, brackets)
+            val k = bracket?.mandefaSyMakaK ?: 0L
+            val l = bracket?.vidinyMakaL ?: 0L
+            val tombonyM = k - l - parsed.fraisJ + parsed.bonusI
+            MvolaTransactionEntity(
+                operator = parsed.operator,
+                type = parsed.type,
+                refId = parsed.refId,
+                solde = parsed.solde,
+                name = parsed.name,
+                phoneNumber = parsed.phoneNumber,
+                dateText = parsed.dateText,
+                timeText = parsed.timeText,
+                timestampMillis = parsed.timestampMillis,
+                amountH = parsed.amountH,
+                bonusI = parsed.bonusI,
+                fraisJ = parsed.fraisJ,
+                mandefaSyMakaK = k,
+                vidinyMakaL = l,
+                tombonyM = tombonyM,
+                needsValidation = parsed.needsValidation,
+                rawSms = parsed.rawSms
+            )
+        } else {
+            // Raha tsisy J (J == 0), tsy miasa ny tabilao fa lay tombony operatera I no azo
+            MvolaTransactionEntity(
+                operator = parsed.operator,
+                type = parsed.type,
+                refId = parsed.refId,
+                solde = parsed.solde,
+                name = parsed.name,
+                phoneNumber = parsed.phoneNumber,
+                dateText = parsed.dateText,
+                timeText = parsed.timeText,
+                timestampMillis = parsed.timestampMillis,
+                amountH = parsed.amountH,
+                bonusI = parsed.bonusI,
+                fraisJ = 0L,
+                mandefaSyMakaK = 0L,
+                vidinyMakaL = 0L,
+                tombonyM = parsed.bonusI,
+                needsValidation = parsed.needsValidation,
+                rawSms = parsed.rawSms
+            )
         }
     }
 
@@ -184,7 +189,9 @@ object ProfitCalculator {
         existing: MvolaTransactionEntity,
         brackets: List<FeeBracketEntity>
     ): MvolaTransactionEntity {
-        if (existing.type != TransactionType.DEPOT) return existing
+        if (existing.type != TransactionType.DEPOT && existing.type != TransactionType.TRANSFERT_MIVOAKA) {
+            return existing
+        }
         if (existing.fraisJ <= 0L) {
             return existing.copy(
                 mandefaSyMakaK = 0L,
@@ -215,13 +222,13 @@ object ProfitCalculator {
             existing.copy(
                 bonusI = bonusI,
                 fraisJ = fraisJ,
-                tombonyM = bonusI + fraisJ
+                tombonyM = bonusI - fraisJ
             )
         } else {
             val fraisJ = if (existing.fraisJ > 0L) existing.fraisJ else 500L
             existing.copy(
                 fraisJ = fraisJ,
-                tombonyM = existing.bonusI + fraisJ
+                tombonyM = existing.bonusI - fraisJ
             )
         }
     }

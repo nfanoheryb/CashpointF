@@ -362,12 +362,12 @@ private fun PendingValidationBanner(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Dépôt Orange / Airtel miandry fanamarinana ($pendingCount)",
+                        text = "Fifanakalozana miandry fanamarinana ($pendingCount)",
                         style = MaterialTheme.typography.titleSmall,
                         color = Color(0xFF4A2500)
                     )
                     Text(
-                        text = "Hamarino tsirairay raha nisy sarany (J) na tsia alohan'ny firavana.",
+                        text = "Hamarino tsirairay raha nisy vola miala (J) na tsia alohan'ny firavana.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF6A3800)
                     )
@@ -557,7 +557,7 @@ private fun HeroProfitCard(metrics: DashboardMetrics) {
                         value = Formatters.formatAr(metrics.totalBonus)
                     )
                     HeroSubMetric(
-                        label = "Frais (J)",
+                        label = "Vola miala (J)",
                         value = Formatters.formatAr(metrics.totalFrais)
                     )
                 }

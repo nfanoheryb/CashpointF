@@ -280,7 +280,12 @@ fun ValidateDepotDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Hamarino Dépôt ${transaction.operator.shortLabel}")
+                val kindLabel = if (transaction.type == TransactionType.TRANSFERT_MIVOAKA) {
+                    "Afindra"
+                } else {
+                    "Dépôt"
+                }
+                Text("Hamarino $kindLabel ${transaction.operator.shortLabel}")
             }
         },
         text = {
@@ -297,7 +302,7 @@ fun ValidateDepotDialog(
                     FilterChip(
                         selected = !hasFrais,
                         onClick = { hasFrais = false },
-                        label = { Text("Tsisy sarany (J=0)") },
+                        label = { Text("Tsisy (J=0)") },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("validate_no_frais_chip")
@@ -305,7 +310,7 @@ fun ValidateDepotDialog(
                     FilterChip(
                         selected = hasFrais,
                         onClick = { hasFrais = true },
-                        label = { Text("Nisy sarany (J)") },
+                        label = { Text("Vola miala (J)") },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("validate_with_frais_chip")
@@ -316,7 +321,7 @@ fun ValidateDepotDialog(
                     OutlinedTextField(
                         value = fraisText,
                         onValueChange = { fraisText = it.filter(Char::isDigit) },
-                        label = { Text("Vidiny mandefa / Frais J (Ar)") },
+                        label = { Text("Vola miala / Alain'ny operatera J (Ar)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier
@@ -337,7 +342,7 @@ fun ValidateDepotDialog(
                         if (parsedFrais > 0L) {
                             DetailRow("Mandefa/maka (K)", Formatters.formatAr(previewTx.mandefaSyMakaK))
                             DetailRow("Vidiny maka (L)", Formatters.formatAr(previewTx.vidinyMakaL))
-                            DetailRow("Frais (J)", Formatters.formatAr(previewTx.fraisJ))
+                            DetailRow("Vola miala (J)", Formatters.formatAr(previewTx.fraisJ))
                             DetailRow("Bonus (I)", Formatters.formatAr(previewTx.bonusI))
                         } else {
                             Text(
@@ -474,7 +479,10 @@ fun TransactionDetailSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            if (transaction.type == TransactionType.DEPOT) {
+            if (transaction.type == TransactionType.DEPOT ||
+                transaction.type == TransactionType.TRANSFERT_MIVOAKA
+            ) {
+                val typeWord = if (transaction.type == TransactionType.TRANSFERT_MIVOAKA) "Afindra" else "Dépôt"
                 Button(
                     onClick = {
                         onDismiss()
@@ -488,9 +496,9 @@ fun TransactionDetailSheet(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         if (transaction.needsValidation) {
-                            "Hamarino ity Dépôt ity (Frais J)"
+                            "Hamarino ity $typeWord ity (Vola miala J)"
                         } else {
-                            "Hanova ny Frais (J) sy kajy"
+                            "Hanova ny Vola miala (J) sy kajy"
                         }
                     )
                 }
@@ -507,23 +515,22 @@ fun TransactionDetailSheet(
                 ) {
                     DetailRow("Vola (H)", Formatters.formatAr(transaction.amountH))
                     DetailRow("Bonus / Tambajotra (I)", Formatters.formatAr(transaction.bonusI))
-                    DetailRow("Vidiny mandefa / Frais (J)", Formatters.formatAr(transaction.fraisJ))
+                    DetailRow("Vola miala (J)", Formatters.formatAr(transaction.fraisJ))
                     DetailRow("Mandefa sy maka (K)", Formatters.formatAr(transaction.mandefaSyMakaK))
                     DetailRow("Vidiny maka (L)", Formatters.formatAr(transaction.vidinyMakaL))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     val formulaText = when (transaction.type) {
-                        TransactionType.DEPOT -> if (transaction.fraisJ > 0L) {
+                        TransactionType.DEPOT,
+                        TransactionType.TRANSFERT_MIVOAKA -> if (transaction.fraisJ > 0L) {
                             "K (${Formatters.formatNumber(transaction.mandefaSyMakaK)}) - L (${Formatters.formatNumber(transaction.vidinyMakaL)}) - J (${Formatters.formatNumber(transaction.fraisJ)}) + I (${Formatters.formatNumber(transaction.bonusI)})"
                         } else {
                             "Tsisy J (0) → Bonus (I) = ${Formatters.formatNumber(transaction.bonusI)}"
                         }
                         TransactionType.RETRAIT ->
                             "Bonus (I) = ${Formatters.formatNumber(transaction.bonusI)}"
-                        TransactionType.FACTURE ->
-                            "I (${Formatters.formatNumber(transaction.bonusI)}) + J (${Formatters.formatNumber(transaction.fraisJ)})"
+                        TransactionType.FACTURE,
                         TransactionType.FAHANA,
-                        TransactionType.TRANSFERT_MIDITRA,
-                        TransactionType.TRANSFERT_MIVOAKA ->
+                        TransactionType.TRANSFERT_MIDITRA ->
                             "I (${Formatters.formatNumber(transaction.bonusI)}) - J (${Formatters.formatNumber(transaction.fraisJ)})"
                     }
                     DetailRow("Kajy Tombony (M)", "$formulaText = ${Formatters.formatAr(transaction.tombonyM)}", highlight = true)
