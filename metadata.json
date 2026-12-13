@@ -1,0 +1,6 @@
+{
+  "name": "Cash Point F",
+  "description": "Cash Point F — Fitantanana sy kajy ho azy ny SMS MVola (Dépôt, Retrait, Fahana), tabilao Excel ary Export CSV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
