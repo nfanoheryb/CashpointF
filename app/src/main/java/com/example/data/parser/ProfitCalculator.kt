@@ -41,11 +41,7 @@ object ProfitCalculator {
             }
 
             TransactionType.FACTURE -> {
-                val bracket = if (parsed.operator == OperatorType.MVOLA) {
-                    findFactureBracket(parsed.amountH, factureBrackets)
-                } else {
-                    null
-                }
+                val bracket = findFactureBracket(parsed.amountH, factureBrackets)
                 val bonusI = when {
                     parsed.bonusI > 0L -> parsed.bonusI
                     bracket != null -> bracket.bonusI
@@ -210,27 +206,47 @@ object ProfitCalculator {
         )
     }
 
+    fun updateFacture(
+        existing: MvolaTransactionEntity,
+        bonusI: Long,
+        fraisJ: Long
+    ): MvolaTransactionEntity {
+        val safeBonus = bonusI.coerceAtLeast(0L)
+        val safeFrais = fraisJ.coerceAtLeast(0L)
+        return existing.copy(
+            bonusI = safeBonus,
+            fraisJ = safeFrais,
+            tombonyM = safeBonus - safeFrais,
+            manualOverride = true
+        )
+    }
+
     fun recalculateFacture(
         existing: MvolaTransactionEntity,
         factureBrackets: List<FactureBracketEntity>
     ): MvolaTransactionEntity {
-        if (existing.type != TransactionType.FACTURE) return existing
-        return if (existing.operator == OperatorType.MVOLA) {
-            val bracket = findFactureBracket(existing.amountH, factureBrackets)
-            val bonusI = bracket?.bonusI ?: existing.bonusI
-            val fraisJ = bracket?.vidinyMandefaJ ?: if (existing.fraisJ > 0L) existing.fraisJ else 500L
-            existing.copy(
-                bonusI = bonusI,
-                fraisJ = fraisJ,
-                tombonyM = bonusI - fraisJ
-            )
+        if (existing.type != TransactionType.FACTURE || existing.manualOverride) return existing
+        val reparsed = if (existing.rawSms.isNotBlank()) {
+            MvolaSmsParser.parseSingle(existing.rawSms, existing.timestampMillis)
         } else {
-            val fraisJ = if (existing.fraisJ > 0L) existing.fraisJ else 500L
-            existing.copy(
-                fraisJ = fraisJ,
-                tombonyM = existing.bonusI - fraisJ
-            )
+            null
         }
+        val bracket = findFactureBracket(existing.amountH, factureBrackets)
+        val bonusI = when {
+            reparsed != null && reparsed.bonusI > 0L -> reparsed.bonusI
+            existing.operator == OperatorType.MVOLA && bracket != null -> bracket.bonusI
+            else -> existing.bonusI
+        }
+        val fraisJ = when {
+            reparsed != null && reparsed.fraisJ > 0L -> reparsed.fraisJ
+            bracket != null -> bracket.vidinyMandefaJ
+            else -> existing.fraisJ
+        }
+        return existing.copy(
+            bonusI = bonusI,
+            fraisJ = fraisJ,
+            tombonyM = bonusI - fraisJ
+        )
     }
 
     fun findBracket(

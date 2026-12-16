@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -374,6 +375,118 @@ fun ValidateDepotDialog(
 }
 
 @Composable
+fun EditFactureTransactionDialog(
+    transaction: MvolaTransactionEntity,
+    onConfirm: (MvolaTransactionEntity, Long, Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var bonusText by remember(transaction.id) {
+        mutableStateOf(transaction.bonusI.toString())
+    }
+    var fraisText by remember(transaction.id) {
+        mutableStateOf(transaction.fraisJ.toString())
+    }
+    val parsedBonus = bonusText.toLongOrNull() ?: 0L
+    val parsedFrais = fraisText.toLongOrNull() ?: 0L
+    val previewProfit = parsedBonus - parsedFrais
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Filled.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text("Hanova Faktiora ${transaction.operator.shortLabel}")
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "${transaction.name} • ${transaction.phoneNumber}\nVola (H): ${Formatters.formatAr(transaction.amountH)}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                OutlinedTextField(
+                    value = bonusText,
+                    onValueChange = { bonusText = it.filter(Char::isDigit) },
+                    label = { Text("Bonus / Tombony ao amin'ny SMS (I)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_facture_bonus_input")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = parsedFrais == 0L,
+                        onClick = { fraisText = "0" },
+                        label = { Text("Tsisy (J = 0)") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("facture_j_zero_chip")
+                    )
+                    FilterChip(
+                        selected = parsedFrais == 500L,
+                        onClick = { fraisText = "500" },
+                        label = { Text("J = 500 Ar") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("facture_j_500_chip")
+                    )
+                }
+
+                OutlinedTextField(
+                    value = fraisText,
+                    onValueChange = { fraisText = it.filter(Char::isDigit) },
+                    label = { Text("Vola miala J (Ar)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_facture_frais_input")
+                )
+
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        DetailRow("Bonus (I)", Formatters.formatAr(parsedBonus))
+                        DetailRow("Vola miala (J)", Formatters.formatAr(parsedFrais))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        DetailRow("Tombony (M = I - J)", Formatters.formatAr(previewProfit), highlight = true)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(transaction, parsedBonus, parsedFrais) },
+                enabled = bonusText.isNotEmpty() && fraisText.isNotEmpty(),
+                modifier = Modifier.testTag("confirm_edit_facture_button")
+            ) {
+                Text("Tahirizo")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Aoka ihany")
+            }
+        }
+    )
+}
+
+@Composable
 fun ExportCsvDialog(
     transactionCount: Int,
     onSaveToDevice: () -> Unit,
@@ -437,7 +550,8 @@ fun ExportCsvDialog(
 fun TransactionDetailSheet(
     transaction: MvolaTransactionEntity,
     onDismiss: () -> Unit,
-    onRequestValidate: (MvolaTransactionEntity) -> Unit
+    onRequestValidate: (MvolaTransactionEntity) -> Unit,
+    onRequestEditFacture: (MvolaTransactionEntity) -> Unit = {}
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -499,6 +613,20 @@ fun TransactionDetailSheet(
                             "Hanova ny Vola miala (J) sy kajy"
                         }
                     )
+                }
+            } else if (transaction.type == TransactionType.FACTURE) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onRequestEditFacture(transaction)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("detail_edit_facture_button")
+                ) {
+                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Hanova Bonus (I) sy Vola miala (J)")
                 }
             }
 

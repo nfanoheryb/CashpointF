@@ -26,6 +26,7 @@ data class MvolaTransactionEntity(
     val vidinyMakaL: Long,
     val tombonyM: Long,
     val needsValidation: Boolean = false,
+    val manualOverride: Boolean = false,
     val rawSms: String,
     val createdAtMillis: Long = System.currentTimeMillis()
 )

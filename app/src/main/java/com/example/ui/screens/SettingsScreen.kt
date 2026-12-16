@@ -89,6 +89,8 @@ fun SettingsScreen(
     onDeleteFactureBracket: (Long) -> Unit,
     onResetFactureBrackets: () -> Unit,
     onRecalculateDepotProfits: () -> Unit,
+    onRecalculateFactureProfits: () -> Unit = {},
+    onSetAllFactureFraisJ: (Long) -> Unit = {},
     isLockEnabled: Boolean = false,
     autoLockOnBackground: Boolean = true,
     isDeviceSecure: Boolean = false,
@@ -622,7 +624,7 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    text = "Sokajy miisa ${uiState.factureBrackets.size} (Tombony M = I - J, Vola miala J = 500 Ar)",
+                                    text = "Sokajy miisa ${uiState.factureBrackets.size} (Tombony M = I - J)",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -650,29 +652,64 @@ fun SettingsScreen(
 
             if (showFactureBracketsTable) {
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { showAddFactureDialog = true },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("add_facture_bracket_button")
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = stringResource(R.string.desc_add_bracket),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Hanampy", maxLines = 1)
+                            Button(
+                                onClick = { showAddFactureDialog = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("add_facture_bracket_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = stringResource(R.string.desc_add_bracket),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Hanampy", maxLines = 1)
+                            }
+
+                            OutlinedButton(
+                                onClick = onRecalculateFactureProfits,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("recalculate_facture_profits_button")
+                            ) {
+                                Icon(Icons.Filled.Calculate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Hamerina kajy", maxLines = 1)
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onSetAllFactureFraisJ(0L) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("set_facture_j_zero_button")
+                            ) {
+                                Text("J = 0 Ar rehetra", maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = { onSetAllFactureFraisJ(500L) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("set_facture_j_500_button")
+                            ) {
+                                Text("J = 500 Ar rehetra", maxLines = 1)
+                            }
                         }
 
                         OutlinedButton(
                             onClick = { showResetFactureConfirm = true },
                             modifier = Modifier
-                                .weight(1f)
+                                .fillMaxWidth()
                                 .testTag("reset_facture_brackets_button")
                         ) {
                             Icon(
@@ -680,8 +717,8 @@ fun SettingsScreen(
                                 contentDescription = stringResource(R.string.desc_reset_brackets),
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Tabilao fototra", maxLines = 1)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Avereno ny tabilao fototra", maxLines = 1)
                         }
                     }
                 }

@@ -79,7 +79,7 @@ object MvolaSmsParser {
     )
 
     private val orangeFactureRegex = Regex(
-        """Paiement\s+([A-Za-z0-9_+\s]+?)\s+r[eé]ussi\s*,?\s*Numero\s*:?\s*([A-Za-z0-9-]+).*?\bde\s+([\d \u00A0\u202F.,]+?)\s*Ar(?:\s+Nom\s*:?\s*([^.]+?))?(?=\s*\.|\s*Commission|\s*Nouveau|\s*Solde|\s*Trans|$)""",
+        """Paiement\s+([A-Za-z0-9_+\s]+?)\s+r[eé]ussi\s*,?\s*Numero\s*:?\s*([A-Za-z0-9-]+).*?\bde\s+([\d \u00A0\u202F.,]+?)\s*Ar(?:\s+Nom\s*:?\s*([^.]+?))?(?=\s*\.|\s*Comm?iss?ion|\s*Nouveau|\s*Solde|\s*Trans|$)""",
         RegexOption.IGNORE_CASE
     )
 
@@ -126,12 +126,12 @@ object MvolaSmsParser {
     )
 
     private val bonusOrCommissionRegex = Regex(
-        """(?:Bonus|Commission)\s*:?\s*(?:Ar\s*([\d \u00A0\u202F.,]+)|([\d \u00A0\u202F.,]+?)\s*Ar)""",
+        """(?:Bonus|Comm?iss?ion)\s*:?\s*(?:Ar\s*([\d \u00A0\u202F.,]+)|([\d \u00A0\u202F.,]+?)\s*Ar)""",
         RegexOption.IGNORE_CASE
     )
 
     private val soldeRegex = Regex(
-        """(?:(?:Nouveau|Votre)\s+)?Solde(?:\s+(?:MVola|restant|disponible))?\s*(?::|est)?\s*(?:Ar\s*([\d \u00A0\u202F.,]+)|([\d \u00A0\u202F.,]+?)(?:\s*Ar)?(?=\.|\s+(?:Frais|Ref|Trans|Transaction|ID)\b|$))""",
+        """(?:(?:Nouveau|Votre)\s+)?Solde(?:\s+(?:MVola|restant|disponible))?\s*(?::|est)?\s*(?:Ar\s*([\d \u00A0\u202F.,]+)|([\d \u00A0\u202F.,]+?)\s*Ar(?=\.|\s+(?:Frais|Ref|Trans|Transaction|ID)\b|$)|([\d \u00A0\u202F.,]+?)(?=\.|\s+(?:Frais|Ref|Trans|Transaction|ID)\b|$))""",
         RegexOption.IGNORE_CASE
     )
 

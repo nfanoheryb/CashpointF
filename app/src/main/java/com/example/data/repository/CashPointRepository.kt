@@ -118,6 +118,15 @@ class CashPointRepository(private val dao: MvolaDao) {
         dao.updateTransaction(validated)
     }
 
+    suspend fun updateFactureTransaction(
+        transaction: MvolaTransactionEntity,
+        bonusI: Long,
+        fraisJ: Long
+    ) {
+        val updated = ProfitCalculator.updateFacture(transaction, bonusI, fraisJ)
+        dao.updateTransaction(updated)
+    }
+
     suspend fun deleteTransaction(id: Long) {
         dao.deleteTransactionById(id)
     }
@@ -165,6 +174,15 @@ class CashPointRepository(private val dao: MvolaDao) {
     suspend fun resetFactureBracketsToDefault() {
         dao.deleteAllFactureBrackets()
         dao.insertFactureBrackets(DefaultFactureBrackets.ALL)
+    }
+
+    suspend fun setAllFactureBracketsFraisJ(fraisJ: Long) {
+        ensureDefaultFeeBrackets()
+        val safeFrais = fraisJ.coerceAtLeast(0L)
+        val existing = dao.getFactureBracketsOnce()
+        if (existing.isEmpty()) return
+        val updated = existing.map { it.copy(vidinyMandefaJ = safeFrais) }
+        dao.insertFactureBrackets(updated)
     }
 
     suspend fun recalculateAllFactureProfits(): Int {

@@ -334,4 +334,82 @@ class CashPointRepositoryAndViewModelTest {
 
         collectJob.cancel()
     }
+
+    @Test
+    fun `viewmodel auto-fixes legacy minus 500 jirama rows and supports J=0 toggle and manual edit`() = runTest {
+        val rawSms1 = "Paiement JIRAMA reussi , Numero : 257261226367198 Déc 2026 de 30142.2 Ar Nom: RASOLOARISON . Commision : 354.0Ar. Solde : 1646248.0Ar. TransId : PP261216.1404.C79485."
+        val rawSms2 = "Paiement JIRAMA reussi , Numero : 257260826232091 Août 2026 de 45328.7 Ar Nom: M RANDRIANARISOA GIL . Commision : 315.0Ar. Solde : 1600919.0Ar. TransId : PP261216.1405.C79486."
+
+        dao.insertTransactions(
+            listOf(
+                MvolaTransactionEntity(
+                    operator = OperatorType.ORANGE_MONEY,
+                    type = TransactionType.FACTURE,
+                    refId = "PP261216.1404.C79485",
+                    solde = 1_646_248L,
+                    name = "JIRAMA • RASOLOARISON",
+                    phoneNumber = "257261226367198",
+                    dateText = "16/12/26",
+                    timeText = "14:04",
+                    timestampMillis = 1_797_420_240_000L,
+                    amountH = 30_142L,
+                    bonusI = 0L,
+                    fraisJ = 500L,
+                    mandefaSyMakaK = 0L,
+                    vidinyMakaL = 0L,
+                    tombonyM = -500L,
+                    rawSms = rawSms1
+                ),
+                MvolaTransactionEntity(
+                    operator = OperatorType.ORANGE_MONEY,
+                    type = TransactionType.FACTURE,
+                    refId = "PP261216.1405.C79486",
+                    solde = 1_600_919L,
+                    name = "JIRAMA • M RANDRIANARISOA GIL",
+                    phoneNumber = "257260826232091",
+                    dateText = "16/12/26",
+                    timeText = "14:05",
+                    timestampMillis = 1_797_420_300_000L,
+                    amountH = 45_329L,
+                    bonusI = 0L,
+                    fraisJ = 500L,
+                    mandefaSyMakaK = 0L,
+                    vidinyMakaL = 0L,
+                    tombonyM = -500L,
+                    rawSms = rawSms2
+                )
+            )
+        )
+
+        val viewModel = CashPointViewModel(repository)
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        // Startup recalculation automatically recovers bonusI from rawSms!
+        val afterStartup = dao.getAllTransactionsOnce().associateBy { it.refId }
+        assertEquals(354L, afterStartup["PP261216.1404.C79485"]!!.bonusI)
+        assertEquals(354L - 500L, afterStartup["PP261216.1404.C79485"]!!.tombonyM)
+        assertEquals(315L, afterStartup["PP261216.1405.C79486"]!!.bonusI)
+
+        // Manual edit on row 1 sets J = 0 -> M = 354 Ar and protects from table updates
+        viewModel.updateFactureTransaction(afterStartup["PP261216.1404.C79485"]!!, bonusI = 354L, fraisJ = 0L)
+        advanceUntilIdle()
+        assertEquals(354L, dao.getAllTransactionsOnce().first { it.refId == "PP261216.1404.C79485" }.tombonyM)
+
+        // Bulk J = 0 Ar updates row 2 to M = 315 Ar
+        viewModel.setAllFactureBracketsFraisJ(0L)
+        advanceUntilIdle()
+        assertEquals(315L, dao.getAllTransactionsOnce().first { it.refId == "PP261216.1405.C79486" }.tombonyM)
+
+        // Bulk J = 500 Ar updates row 2 back, while row 1 keeps its manual J = 0
+        viewModel.setAllFactureBracketsFraisJ(500L)
+        advanceUntilIdle()
+        val finalMap = dao.getAllTransactionsOnce().associateBy { it.refId }
+        assertEquals(0L, finalMap["PP261216.1404.C79485"]!!.fraisJ)
+        assertEquals(354L, finalMap["PP261216.1404.C79485"]!!.tombonyM)
+        assertEquals(500L, finalMap["PP261216.1405.C79486"]!!.fraisJ)
+        assertEquals(315L - 500L, finalMap["PP261216.1405.C79486"]!!.tombonyM)
+
+        collectJob.cancel()
+    }
 }

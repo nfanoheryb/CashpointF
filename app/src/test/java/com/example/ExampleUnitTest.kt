@@ -322,4 +322,46 @@ class MvolaSmsParserAndProfitTest {
         assertEquals(6_127L, p6.solde)
         assertEquals("0320255544", p6.phoneNumber)
     }
+
+    @Test
+    fun `parse orange jirama sms with single-s Commision and fix legacy minus 500 rows`() {
+        val jirama1 = "Paiement JIRAMA reussi , Numero : 257261226367198 Déc 2026 de 30142.2 Ar Nom: RASOLOARISON . Commision : 354.0Ar. Solde : 1646248.0Ar. TransId : PP261216.1404.C79485."
+        val parsed1 = MvolaSmsParser.parseSingle(jirama1)
+        assertNotNull(parsed1)
+        val tx1 = ProfitCalculator.calculate(parsed1!!, brackets, factureBrackets)
+        assertEquals(OperatorType.ORANGE_MONEY, tx1.operator)
+        assertEquals(TransactionType.FACTURE, tx1.type)
+        assertEquals("JIRAMA • RASOLOARISON", tx1.name)
+        assertEquals("257261226367198", tx1.phoneNumber)
+        assertEquals(30_142L, tx1.amountH)
+        assertEquals(354L, tx1.bonusI)
+        assertEquals(500L, tx1.fraisJ)
+        assertEquals(354L - 500L, tx1.tombonyM)
+        assertEquals(1_646_248L, tx1.solde)
+        assertEquals("PP261216.1404.C79485", tx1.refId)
+
+        val jirama2 = "Paiement JIRAMA reussi , Numero : 257260826232091 Août 2026 de 45328.7 Ar Nom: M RANDRIANARISOA GIL . Commision : 315.0Ar. Solde : 1600919.0Ar. TransId : PP261216.1405.C79486."
+        val parsed2 = MvolaSmsParser.parseSingle(jirama2)
+        assertNotNull(parsed2)
+        val tx2 = ProfitCalculator.calculate(parsed2!!, brackets, factureBrackets)
+        assertEquals("JIRAMA • M RANDRIANARISOA GIL", tx2.name)
+        assertEquals(45_329L, tx2.amountH)
+        assertEquals(315L, tx2.bonusI)
+
+        // Simulate legacy stored row where Commision failed to parse (bonusI = 0, tombonyM = -500)
+        val legacyBroken = tx1.copy(bonusI = 0L, fraisJ = 500L, tombonyM = -500L, manualOverride = false)
+        val zeroJBrackets = factureBrackets.map { it.copy(vidinyMandefaJ = 0L) }
+        val fixed = ProfitCalculator.recalculateFacture(legacyBroken, zeroJBrackets)
+        assertEquals(354L, fixed.bonusI)
+        assertEquals(0L, fixed.fraisJ)
+        assertEquals(354L, fixed.tombonyM)
+
+        // Manual edit sets manualOverride = true so table recalculation preserves custom values
+        val manual = ProfitCalculator.updateFacture(legacyBroken, bonusI = 354L, fraisJ = 100L)
+        assertTrue(manual.manualOverride)
+        assertEquals(254L, manual.tombonyM)
+        val afterRecalc = ProfitCalculator.recalculateFacture(manual, factureBrackets)
+        assertEquals(100L, afterRecalc.fraisJ)
+        assertEquals(254L, afterRecalc.tombonyM)
+    }
 }

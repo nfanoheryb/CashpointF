@@ -69,7 +69,7 @@ jobs:
         run: |
           git tag -f latest "$GITHUB_SHA"
           git push -f origin latest
-          NOTES='![CashPointF APK QR Code](https://github.com/nfanoheryb/CashpointF/releases/download/latest/CashPointF-APK-QR.png)'
+          NOTES="$(printf 'Scanena ity **QR Code** ity raha hisintona ny **CashPointF.apk** (commit %s):\n\n![CashPointF APK QR Code](https://github.com/nfanoheryb/CashpointF/releases/download/latest/CashPointF-APK-QR.png)' "${GITHUB_SHA::7}")"
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest CashPointF.apk CashPointF-APK-QR.png cashpointf-generator.html --clobber
             gh release edit latest --title "Cash Point F APK" --notes "$NOTES" --latest

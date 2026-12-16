@@ -69,6 +69,7 @@ object BackupCodec {
             obj.put("vidinyMakaL", tx.vidinyMakaL)
             obj.put("tombonyM", tx.tombonyM)
             obj.put("needsValidation", tx.needsValidation)
+            obj.put("manualOverride", tx.manualOverride)
             obj.put("rawSms", tx.rawSms)
             obj.put("createdAtMillis", tx.createdAtMillis)
             txArray.put(obj)
@@ -113,6 +114,7 @@ object BackupCodec {
                         vidinyMakaL = obj.optLong("vidinyMakaL", 0L),
                         tombonyM = obj.optLong("tombonyM", 0L),
                         needsValidation = obj.optBoolean("needsValidation", false),
+                        manualOverride = obj.optBoolean("manualOverride", false),
                         rawSms = obj.optString("rawSms", ""),
                         createdAtMillis = obj.optLong("createdAtMillis", System.currentTimeMillis())
                     )

@@ -111,6 +111,7 @@ fun CashPointApp(
     var showExportDialog by remember { mutableStateOf(false) }
     var selectedTransaction by remember { mutableStateOf<MvolaTransactionEntity?>(null) }
     var validatingTransaction by remember { mutableStateOf<MvolaTransactionEntity?>(null) }
+    var editingFactureTransaction by remember { mutableStateOf<MvolaTransactionEntity?>(null) }
 
     val shopProfileStore = remember(context) { ShopProfileStore(context) }
     var shopName by remember { mutableStateOf(shopProfileStore.getShopName()) }
@@ -638,6 +639,8 @@ fun CashPointApp(
                         onDeleteFactureBracket = viewModel::deleteFactureBracket,
                         onResetFactureBrackets = viewModel::resetFactureBrackets,
                         onRecalculateDepotProfits = viewModel::recalculateDepotProfits,
+                        onRecalculateFactureProfits = viewModel::recalculateFactureProfits,
+                        onSetAllFactureFraisJ = viewModel::setAllFactureBracketsFraisJ,
                         isLockEnabled = isLockEnabled,
                         autoLockOnBackground = autoLockOnBackground,
                         isDeviceSecure = isDeviceSecure,
@@ -738,7 +741,8 @@ fun CashPointApp(
         TransactionDetailSheet(
             transaction = tx,
             onDismiss = { selectedTransaction = null },
-            onRequestValidate = { toValidate -> validatingTransaction = toValidate }
+            onRequestValidate = { toValidate -> validatingTransaction = toValidate },
+            onRequestEditFacture = { toEdit -> editingFactureTransaction = toEdit }
         )
     }
 
@@ -751,6 +755,17 @@ fun CashPointApp(
                 viewModel.validateDepotTransaction(validatedTx, fraisJ)
             },
             onDismiss = { validatingTransaction = null }
+        )
+    }
+
+    editingFactureTransaction?.let { tx ->
+        EditFactureTransactionDialog(
+            transaction = tx,
+            onConfirm = { updatedTx, bonusI, fraisJ ->
+                editingFactureTransaction = null
+                viewModel.updateFactureTransaction(updatedTx, bonusI, fraisJ)
+            },
+            onDismiss = { editingFactureTransaction = null }
         )
     }
 

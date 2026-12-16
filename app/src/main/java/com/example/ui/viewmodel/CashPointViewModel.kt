@@ -420,6 +420,15 @@ class CashPointViewModel(
         }
     }
 
+    fun updateFactureTransaction(tx: MvolaTransactionEntity, bonusI: Long, fraisJ: Long) {
+        viewModelScope.launch {
+            repository.updateFactureTransaction(tx, bonusI, fraisJ)
+            filterState.update {
+                it.copy(statusMessage = "Voahova ny kajy Faktiora (${tx.refId}): M = ${Formatters.formatAr(bonusI.coerceAtLeast(0L) - fraisJ.coerceAtLeast(0L))}.")
+            }
+        }
+    }
+
     fun ingestPastedSms(rawText: String) {
         viewModelScope.launch {
             val summary = repository.ingestPastedText(rawText)
@@ -546,6 +555,27 @@ class CashPointViewModel(
             val updatedCount = repository.recalculateAllFactureProfits()
             val suffix = if (updatedCount > 0) " ($updatedCount Faktiora nohavaozina kajy)" else ""
             filterState.update { it.copy(statusMessage = "Naverina ny tabilao Faktiora fototra$suffix.") }
+        }
+    }
+
+    fun recalculateFactureProfits() {
+        viewModelScope.launch {
+            val factureCount = repository.recalculateAllFactureProfits()
+            filterState.update {
+                it.copy(statusMessage = "Vita ny kajy vaovao ho an'ny Faktiora miisa $factureCount.")
+            }
+        }
+    }
+
+    fun setAllFactureBracketsFraisJ(fraisJ: Long) {
+        viewModelScope.launch {
+            val safeJ = fraisJ.coerceAtLeast(0L)
+            repository.setAllFactureBracketsFraisJ(safeJ)
+            val updatedCount = repository.recalculateAllFactureProfits()
+            val suffix = if (updatedCount > 0) " ($updatedCount Faktiora nohavaozina kajy)" else ""
+            filterState.update {
+                it.copy(statusMessage = "Ovaina ho J = ${Formatters.formatAr(safeJ)} ny tabilao Faktiora$suffix.")
+            }
         }
     }
 
