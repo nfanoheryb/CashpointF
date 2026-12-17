@@ -23,10 +23,12 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -489,6 +491,8 @@ fun EditFactureTransactionDialog(
 @Composable
 fun ExportCsvDialog(
     transactionCount: Int,
+    onSaveXlsx: () -> Unit,
+    onShareXlsx: () -> Unit,
     onSaveToDevice: () -> Unit,
     onShareCsv: () -> Unit,
     onDismiss: () -> Unit
@@ -496,43 +500,98 @@ fun ExportCsvDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                text = "Export CSV (Excel)",
-                style = MaterialTheme.typography.titleLarge
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.TableChart,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Hamoaka Excel (.xlsx) & CSV",
+                    style = MaterialTheme.typography.titleLarge
+                )
+            }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Fifanakalozana miisa $transactionCount no ho avoaka amin'ny endrika CSV (UTF-8) azo sokafana mivantana amin'ny Excel.",
+                    text = "Fifanakalozana miisa $transactionCount no ho avoaka. Ny rakitra Excel (.xlsx) dia misy takelaka 2 (Fifanakalozana + Famintinana) sy raikipohy SUM.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
                 Button(
                     onClick = {
                         onDismiss()
-                        onSaveToDevice()
+                        onSaveXlsx()
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("export_save_csv_button")
+                        .testTag("export_save_xlsx_button")
                 ) {
                     Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Tahirizo ao amin'ny Finday")
+                    Text("Tahirizo Excel (.xlsx)")
                 }
-                OutlinedButton(
+
+                FilledTonalButton(
                     onClick = {
                         onDismiss()
-                        onShareCsv()
+                        onShareXlsx()
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("export_share_csv_button")
+                        .testTag("export_share_xlsx_button")
                 ) {
                     Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Zarao / Sokafy amin'ny Excel")
+                    Text("Zarao / Sokafy amin'ny Excel (.xlsx)")
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+
+                Text(
+                    text = "Endrika CSV (UTF-8)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onSaveToDevice()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("export_save_csv_button")
+                    ) {
+                        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Tahirizo CSV", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onShareCsv()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("export_share_csv_button")
+                    ) {
+                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Zarao CSV", maxLines = 1)
+                    }
                 }
             }
         },

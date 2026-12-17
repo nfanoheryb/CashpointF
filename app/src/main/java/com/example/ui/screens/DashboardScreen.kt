@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,17 +31,12 @@ import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MarkEmailRead
-import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Sms
-import androidx.compose.material.icons.filled.SouthWest
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.outlined.Info
@@ -49,7 +45,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,9 +58,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -77,15 +74,18 @@ import com.example.license.LicenseState
 import com.example.license.LicenseStatus
 import com.example.ui.model.Formatters
 import com.example.ui.model.PeriodMode
+import com.example.ui.theme.AirtelBrand
 import com.example.ui.theme.DepotEmerald
 import com.example.ui.theme.DepotEmeraldTint
-import com.example.ui.theme.FacturePurple
-import com.example.ui.theme.FacturePurpleTint
-import com.example.ui.theme.FahanaBlue
-import com.example.ui.theme.FahanaBlueTint
+import com.example.ui.theme.HeroJadeBright
+import com.example.ui.theme.HeroJadeDeep
+import com.example.ui.theme.HeroJadeMid
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.MvolaGreen
+import com.example.ui.theme.OrangeBrand
 import com.example.ui.theme.RetraitAmber
 import com.example.ui.theme.RetraitAmberTint
+import com.example.ui.theme.SovereignGold
 import com.example.ui.theme.TransferInTeal
 import com.example.ui.theme.TransferInTealTint
 import com.example.ui.theme.TransferOutRose
@@ -109,6 +109,7 @@ fun DashboardScreen(
     onImportInboxSms: () -> Unit,
     onOpenExportDialog: () -> Unit,
     onOpenLedger: () -> Unit,
+    onOpenAnalytics: () -> Unit = {},
     onOpenPendingValidationQueue: () -> Unit,
     onValidateFirstPending: (MvolaTransactionEntity) -> Unit,
     onSelectTransaction: (MvolaTransactionEntity) -> Unit,
@@ -144,6 +145,10 @@ fun DashboardScreen(
                         onOpenLicenseDialog = onOpenLicenseDialog
                     )
                 }
+            }
+
+            item {
+                HeroProfitCard(metrics = uiState.metrics)
             }
 
             item {
@@ -185,7 +190,13 @@ fun DashboardScreen(
             }
 
             item {
-                HeroProfitCard(metrics = uiState.metrics)
+                QuickActionButtonsRow(
+                    isImporting = uiState.isImporting,
+                    canExport = uiState.allTransactionsCount > 0,
+                    onOpenPasteDialog = onOpenPasteDialog,
+                    onImportInboxSms = onImportInboxSms,
+                    onOpenExportDialog = onOpenExportDialog
+                )
             }
 
             item {
@@ -193,24 +204,9 @@ fun DashboardScreen(
             }
 
             item {
-                DepotVsRetraitComparisonCard(metrics = uiState.metrics)
-            }
-
-            item {
-                MoneyFlowCard(metrics = uiState.metrics)
-            }
-
-            item {
-                CategoryBreakdownGrid(metrics = uiState.metrics)
-            }
-
-            item {
-                QuickActionButtonsRow(
-                    isImporting = uiState.isImporting,
-                    canExport = uiState.allTransactionsCount > 0,
-                    onOpenPasteDialog = onOpenPasteDialog,
-                    onImportInboxSms = onImportInboxSms,
-                    onOpenExportDialog = onOpenExportDialog
+                DepotVsRetraitComparisonCard(
+                    metrics = uiState.metrics,
+                    onOpenAnalytics = onOpenAnalytics
                 )
             }
 
@@ -250,7 +246,7 @@ fun DashboardScreen(
                 }
             } else {
                 items(
-                    items = uiState.periodTransactions.take(6),
+                    items = uiState.periodTransactions.take(5),
                     key = { it.id }
                 ) { tx ->
                     CompactTransactionRowCard(
@@ -274,51 +270,85 @@ private fun BrandTopHeader(
     hasSmsPermissions: Boolean,
     onRequestSmsPermissions: () -> Unit
 ) {
+    val monogram = shopName
+        .trim()
+        .split(Regex("""\s+"""))
+        .filter { it.isNotEmpty() }
+        .take(2)
+        .joinToString("") { it.first().uppercaseChar().toString() }
+        .ifEmpty { "CF" }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = shopName,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("dashboard_shop_name")
-            )
-            Text(
-                text = "MVola • Orange Money • Airtel Money",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (shopPhone.isNotBlank()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(top = 2.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Phone,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
-                    )
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                color = HeroJadeDeep,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.5.dp, SovereignGold.copy(alpha = 0.7f)),
+                modifier = Modifier.size(46.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
                     Text(
-                        text = shopPhone,
-                        style = MaterialTheme.typography.labelMedium.copy(
+                        text = monogram,
+                        style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold
                         ),
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("dashboard_shop_phone")
+                        color = SovereignGold
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = shopName,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("dashboard_shop_name")
+                )
+                if (shopPhone.isNotBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Phone,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = shopPhone,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("dashboard_shop_phone")
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "MVola • Orange • Airtel",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
+
+        Spacer(Modifier.width(8.dp))
 
         Surface(
             color = if (hasSmsPermissions) DepotEmeraldTint else RetraitAmberTint,
@@ -329,19 +359,19 @@ private fun BrandTopHeader(
                 .testTag("sms_permission_status_pill")
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Icon(
                     imageVector = if (hasSmsPermissions) Icons.Filled.MarkEmailRead else Icons.Filled.Sms,
                     contentDescription = stringResource(R.string.desc_sms_status),
                     tint = if (hasSmsPermissions) DepotEmerald else RetraitAmber,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(15.dp)
                 )
                 Text(
-                    text = if (hasSmsPermissions) "SMS mandeha ho azy" else "Alefaso ny SMS",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = if (hasSmsPermissions) "SMS mivantana" else "Alefaso SMS",
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = if (hasSmsPermissions) DepotEmerald else RetraitAmber
                 )
@@ -359,6 +389,7 @@ private fun TrialStatusBanner(
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dashboard_trial_banner")
@@ -382,7 +413,7 @@ private fun TrialStatusBanner(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = JetBrainsMonoFontFamily
                     ),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                 )
             }
             FilledTonalButton(
@@ -404,6 +435,7 @@ private fun PendingValidationBanner(
     Surface(
         color = RetraitAmberTint,
         shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, RetraitAmber.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -451,7 +483,7 @@ private fun PendingValidationBanner(
 }
 
 @Composable
-private fun PeriodSelectorBar(
+internal fun PeriodSelectorBar(
     periodMode: PeriodMode,
     periodOffset: Int,
     periodLabel: String,
@@ -483,7 +515,7 @@ private fun PeriodSelectorBar(
         Surface(
             color = MaterialTheme.colorScheme.surface,
             shape = MaterialTheme.shapes.medium,
-            tonalElevation = 1.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -545,10 +577,7 @@ private fun PeriodSelectorBar(
 @Composable
 private fun HeroProfitCard(metrics: DashboardMetrics) {
     val gradient = Brush.linearGradient(
-        colors = listOf(
-            Color(0xFF0A4F32),
-            Color(0xFF0F744B)
-        )
+        colors = listOf(HeroJadeDeep, HeroJadeMid, HeroJadeBright)
     )
     Card(
         shape = MaterialTheme.shapes.large,
@@ -558,21 +587,41 @@ private fun HeroProfitCard(metrics: DashboardMetrics) {
             modifier = Modifier
                 .fillMaxWidth()
                 .background(gradient)
+                .drawBehind {
+                    drawCircle(
+                        color = SovereignGold.copy(alpha = 0.08f),
+                        radius = size.height * 0.68f,
+                        center = Offset(size.width * 0.92f, size.height * 0.12f)
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.06f),
+                        radius = size.height * 0.9f,
+                        center = Offset(size.width * 0.88f, size.height * 0.18f),
+                        style = Stroke(width = 1.5.dp.toPx())
+                    )
+                }
                 .padding(18.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Column {
-                        Text(
-                            text = "Tombony Totaly (M) • ${metrics.transactionCount} isa",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White.copy(alpha = 0.85f)
-                        )
-                        Spacer(Modifier.height(4.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Surface(
+                            color = Color.White.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "TOMBONY (M) • ${metrics.transactionCount} isa",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = SovereignGold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             text = Formatters.formatAr(metrics.totalProfit),
                             style = MaterialTheme.typography.displaySmall.copy(
@@ -586,14 +635,14 @@ private fun HeroProfitCard(metrics: DashboardMetrics) {
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(14.dp))
                             .background(Color.White.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Filled.AccountBalanceWallet,
                             contentDescription = null,
-                            tint = Color(0xFFFFD166),
+                            tint = SovereignGold,
                             modifier = Modifier.size(26.dp)
                         )
                     }
@@ -603,7 +652,7 @@ private fun HeroProfitCard(metrics: DashboardMetrics) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.medium)
-                        .background(Color.Black.copy(alpha = 0.18f))
+                        .background(Color.Black.copy(alpha = 0.22f))
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -634,7 +683,7 @@ private fun HeroSubMetric(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.78f)
+            color = Color.White.copy(alpha = 0.76f)
         )
         Text(
             text = value,
@@ -770,16 +819,19 @@ private fun CombinedSoldeComparisonCard(metrics: DashboardMetrics) {
             ) {
                 OperatorSoldePill(
                     label = "MVola",
+                    accent = MvolaGreen,
                     solde = metrics.mvolaLatestSolde,
                     modifier = Modifier.weight(1f)
                 )
                 OperatorSoldePill(
                     label = "Orange",
+                    accent = OrangeBrand,
                     solde = metrics.orangeLatestSolde,
                     modifier = Modifier.weight(1f)
                 )
                 OperatorSoldePill(
                     label = "Airtel",
+                    accent = AirtelBrand,
                     solde = metrics.airtelLatestSolde,
                     modifier = Modifier.weight(1f)
                 )
@@ -798,28 +850,42 @@ private data class Quadruple<A, B, C, D>(
 @Composable
 private fun OperatorSoldePill(
     label: String,
+    accent: Color,
     solde: Long?,
     modifier: Modifier = Modifier
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f)),
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(accent)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Text(
                 text = solde?.let { Formatters.formatAr(it) } ?: "—",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -829,7 +895,10 @@ private fun OperatorSoldePill(
 }
 
 @Composable
-private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
+private fun DepotVsRetraitComparisonCard(
+    metrics: DashboardMetrics,
+    onOpenAnalytics: () -> Unit
+) {
     val totalVolume = metrics.totalDepot + metrics.totalRetrait
     val targetDepotFraction = if (totalVolume > 0L) {
         (metrics.totalDepot.toFloat() / totalVolume.toFloat()).coerceIn(0f, 1f)
@@ -867,7 +936,7 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
                 ) {
                     Text(
                         text = if (totalVolume > 0L) {
-                            "Dépôt ${metrics.depotPercent}% • Retrait ${metrics.retraitPercent}%"
+                            "${metrics.depotPercent}% • ${metrics.retraitPercent}%"
                         } else {
                             "0% vs 0%"
                         },
@@ -882,7 +951,7 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(18.dp)
+                    .height(14.dp)
                     .clip(RoundedCornerShape(50))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             ) {
@@ -892,7 +961,7 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
                             Box(
                                 modifier = Modifier
                                     .weight(animatedDepotFraction)
-                                    .height(18.dp)
+                                    .height(14.dp)
                                     .background(DepotEmerald)
                             )
                         }
@@ -901,7 +970,7 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
                             Box(
                                 modifier = Modifier
                                     .weight(retraitFraction)
-                                    .height(18.dp)
+                                    .height(14.dp)
                                     .background(RetraitAmber)
                             )
                         }
@@ -920,12 +989,12 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(10.dp)
+                                .size(9.dp)
                                 .clip(CircleShape)
                                 .background(DepotEmerald)
                         )
                         Text(
-                            text = "Dépôt (${metrics.depotPercent}%)",
+                            text = "Dépôt (${metrics.depotCount})",
                             style = MaterialTheme.typography.labelLarge,
                             color = DepotEmerald
                         )
@@ -933,12 +1002,6 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
                     MonoAmountText(
                         amount = metrics.totalDepot,
                         style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        text = "${metrics.depotCount} isa",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = DepotEmerald
                     )
                 }
 
@@ -951,13 +1014,13 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Retrait (${metrics.retraitPercent}%)",
+                            text = "Retrait (${metrics.retraitCount})",
                             style = MaterialTheme.typography.labelLarge,
                             color = RetraitAmber
                         )
                         Box(
                             modifier = Modifier
-                                .size(10.dp)
+                                .size(9.dp)
                                 .clip(CircleShape)
                                 .background(RetraitAmber)
                         )
@@ -966,31 +1029,25 @@ private fun DepotVsRetraitComparisonCard(metrics: DashboardMetrics) {
                         amount = metrics.totalRetrait,
                         style = MaterialTheme.typography.titleSmall
                     )
-                    Text(
-                        text = "${metrics.retraitCount} isa",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = RetraitAmber
-                    )
                 }
             }
 
-            Text(
-                text = if (totalVolume > 0L) {
-                    "${metrics.comparisonSummary} • Fitambarany: ${Formatters.formatAr(totalVolume)} (${metrics.depotCount + metrics.retraitCount} isa)"
-                } else {
-                    metrics.comparisonSummary
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            FilledTonalButton(
+                onClick = onOpenAnalytics,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("dashboard_open_analytics_button")
+            ) {
+                Icon(Icons.Filled.BarChart, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Hijery ny Tatitra feno & Sary")
+            }
         }
     }
 }
 
 @Composable
-private fun MoneyFlowCard(metrics: DashboardMetrics) {
+internal fun MoneyFlowCard(metrics: DashboardMetrics) {
     val netFlow = metrics.volaMiditraTotal - metrics.volaMivoakaTotal
     ElevatedCard(
         shape = MaterialTheme.shapes.large,
@@ -1093,143 +1150,6 @@ private fun MoneyFlowCard(metrics: DashboardMetrics) {
 }
 
 @Composable
-private fun CategoryBreakdownGrid(metrics: DashboardMetrics) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            CategoryMiniCard(
-                title = "Dépôt",
-                amount = metrics.totalDepot,
-                count = metrics.depotCount,
-                icon = Icons.Filled.ArrowUpward,
-                accentColor = DepotEmerald,
-                tintColor = DepotEmeraldTint,
-                modifier = Modifier.weight(1f)
-            )
-            CategoryMiniCard(
-                title = "Retrait",
-                amount = metrics.totalRetrait,
-                count = metrics.retraitCount,
-                icon = Icons.Filled.ArrowDownward,
-                accentColor = RetraitAmber,
-                tintColor = RetraitAmberTint,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            CategoryMiniCard(
-                title = "Fahana",
-                amount = metrics.totalFahana,
-                count = metrics.fahanaCount,
-                icon = Icons.Filled.Bolt,
-                accentColor = FahanaBlue,
-                tintColor = FahanaBlueTint,
-                modifier = Modifier.weight(1f)
-            )
-            CategoryMiniCard(
-                title = "Faktiora",
-                amount = metrics.totalFacture,
-                count = metrics.factureCount,
-                icon = Icons.Filled.Receipt,
-                accentColor = FacturePurple,
-                tintColor = FacturePurpleTint,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            CategoryMiniCard(
-                title = "Afindra Miditra",
-                amount = metrics.totalTransfertMiditra,
-                count = metrics.transfertMiditraCount,
-                icon = Icons.Filled.SouthWest,
-                accentColor = TransferInTeal,
-                tintColor = TransferInTealTint,
-                modifier = Modifier.weight(1f)
-            )
-            CategoryMiniCard(
-                title = "Afindra Mivoaka",
-                amount = metrics.totalTransfertMivoaka,
-                count = metrics.transfertMivoakaCount,
-                icon = Icons.Filled.NorthEast,
-                accentColor = TransferOutRose,
-                tintColor = TransferOutRoseTint,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun CategoryMiniCard(
-    title: String,
-    amount: Long,
-    count: Int,
-    icon: ImageVector,
-    accentColor: Color,
-    tintColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.medium,
-        tonalElevation = 1.dp,
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(tintColor),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = accentColor
-                )
-            }
-            Text(
-                text = Formatters.formatAr(amount),
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = "$count isa",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
 private fun QuickActionButtonsRow(
     isImporting: Boolean,
     canExport: Boolean,
@@ -1274,13 +1194,13 @@ private fun QuickActionButtonsRow(
             onClick = onOpenExportDialog,
             enabled = canExport,
             modifier = Modifier
-                .weight(0.85f)
+                .weight(0.9f)
                 .testTag("dashboard_export_csv_button"),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
         ) {
             Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
-            Text("CSV", maxLines = 1)
+            Text("Excel", maxLines = 1)
         }
     }
 }
@@ -1293,6 +1213,7 @@ private fun EmptyPeriodCard(
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(

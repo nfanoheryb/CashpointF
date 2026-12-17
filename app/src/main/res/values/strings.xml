@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Cash Point F</string>
     <string name="tab_dashboard">Topimaso</string>
+    <string name="tab_analytics">Tatitra</string>
     <string name="tab_ledger">Tabilao</string>
     <string name="tab_settings">Paramètres</string>
 
@@ -10,7 +11,7 @@
     <string name="desc_edit">Ovay</string>
     <string name="desc_paste_sms">Apetaho SMS</string>
     <string name="desc_import_sms">Hampiditra SMS taloha</string>
-    <string name="desc_export_csv">Hamoaka CSV</string>
+    <string name="desc_export_csv">Hamoaka Excel sy CSV</string>
     <string name="desc_prev_period">Fotoana teo aloha</string>
     <string name="desc_next_period">Fotoana manaraka</string>
     <string name="desc_toggle_view">Hanova ny fomba fijery</string>

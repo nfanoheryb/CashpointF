@@ -144,6 +144,8 @@ fun SettingsScreen(
                 )
             }
 
+            item { SettingsSectionLabel("TSENA & FAMANTARANA") }
+
             // Customizable CashpointF name & phone card
             item {
                 ElevatedCard(
@@ -211,6 +213,8 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            item { SettingsSectionLabel("SMS & TAHIRY (.JSON)") }
 
             // Auto SMS permission & import card
             item {
@@ -354,6 +358,8 @@ fun SettingsScreen(
                 }
             }
 
+            item { SettingsSectionLabel("FIAROVANA & LISANSA") }
+
             // App Lock & Offline Recovery card
             item {
                 AppLockSettingsCard(
@@ -381,6 +387,8 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            item { SettingsSectionLabel("TABILAO SARANY & FAKTIOARA") }
 
             // Fee Brackets Toggle Card + Collapsible Table
             item {
@@ -838,6 +846,8 @@ fun SettingsScreen(
                 }
             }
 
+            item { SettingsSectionLabel("FANAMPIANA & FIFANDRAISANA") }
+
             // Bottom Support / Contact Card
             item {
                 Spacer(Modifier.height(4.dp))
@@ -1192,3 +1202,14 @@ private fun EditFeeBracketDialog(
         }
     )
 }
+
+@Composable
+private fun SettingsSectionLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 6.dp, start = 4.dp)
+    )
+}
+

@@ -1,7 +1,10 @@
 package com.example
 
 import com.example.data.export.CsvExporter
+import com.example.data.export.XlsxExporter
 import com.example.data.local.DefaultFactureBrackets
+import java.io.ByteArrayInputStream
+import java.util.zip.ZipInputStream
 import com.example.data.local.DefaultFeeBrackets
 import com.example.data.local.OperatorType
 import com.example.data.local.TransactionType
@@ -363,5 +366,58 @@ class MvolaSmsParserAndProfitTest {
         val afterRecalc = ProfitCalculator.recalculateFacture(manual, factureBrackets)
         assertEquals(100L, afterRecalc.fraisJ)
         assertEquals(254L, afterRecalc.tombonyM)
+    }
+
+    @Test
+    fun `native xlsx workbook generates valid two-sheet zip with sum formulas`() {
+        val retraitSms = "Retrait de 0328183457 reussi. Montant: 100000 Ar. Commission: 1017 Ar. Nouveau Solde 322479 Ar. Trans ID: CO261204.0838.A27472."
+        val jiramaSms = "Paiement JIRAMA reussi , Numero : 257261226367198 Déc 2026 de 30142.2 Ar Nom: A & B <Test>. Commision : 354.0Ar. Solde : 1646248.0Ar. TransId : PP261216.1404.C79485."
+        val tx1 = ProfitCalculator.calculate(MvolaSmsParser.parseSingle(retraitSms)!!, brackets, factureBrackets)
+        val tx2 = ProfitCalculator.calculate(MvolaSmsParser.parseSingle(jiramaSms)!!, brackets, factureBrackets)
+
+        val bytes = XlsxExporter.toXlsxBytes(
+            transactions = listOf(tx1, tx2),
+            shopName = "CashpointF & Partners",
+            shopPhone = "0341234567"
+        )
+        assertTrue(bytes.size > 500)
+
+        val entries = linkedMapOf<String, String>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
+            var entry = zis.nextEntry
+            while (entry != null) {
+                entries[entry.name] = zis.readBytes().toString(Charsets.UTF_8)
+                entry = zis.nextEntry
+            }
+        }
+
+        assertEquals(
+            setOf(
+                "[Content_Types].xml",
+                "_rels/.rels",
+                "xl/workbook.xml",
+                "xl/_rels/workbook.xml.rels",
+                "xl/styles.xml",
+                "xl/worksheets/sheet1.xml",
+                "xl/worksheets/sheet2.xml"
+            ),
+            entries.keys
+        )
+
+        val workbookXml = entries.getValue("xl/workbook.xml")
+        assertTrue(workbookXml.contains("""name="Fifanakalozana""""))
+        assertTrue(workbookXml.contains("""name="Famintinana""""))
+
+        val sheet1 = entries.getValue("xl/worksheets/sheet1.xml")
+        assertTrue(sheet1.contains("A &amp; B &lt;Test&gt;"))
+        assertTrue(sheet1.contains("<f>SUM(I2:I3)</f>"))
+        assertTrue(sheet1.contains("<f>SUM(N2:N3)</f>"))
+        assertTrue(sheet1.contains("TOTALY"))
+
+        val sheet2 = entries.getValue("xl/worksheets/sheet2.xml")
+        assertTrue(sheet2.contains("CashpointF &amp; Partners"))
+        assertTrue(sheet2.contains("0341234567"))
+        assertTrue(sheet2.contains("Orange Money"))
+        assertTrue(sheet2.contains("Faktiora"))
     }
 }

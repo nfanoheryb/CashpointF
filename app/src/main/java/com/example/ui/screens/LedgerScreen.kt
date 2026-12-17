@@ -109,6 +109,7 @@ fun LedgerScreen(
     val todayStart = remember { Formatters.periodBounds(PeriodMode.DAILY, 0).first }
     val yesterdayStart = remember { Formatters.periodBounds(PeriodMode.DAILY, -1).first }
     val descFilterDate = stringResource(R.string.desc_filter_date)
+    val descExportCsv = stringResource(R.string.desc_export_csv)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -134,7 +135,10 @@ fun LedgerScreen(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 FilledTonalIconButton(
                     onClick = onOpenPasteDialog,
                     modifier = Modifier
@@ -147,17 +151,22 @@ fun LedgerScreen(
                     )
                 }
 
-                FilledTonalIconButton(
+                FilledTonalButton(
                     onClick = onOpenExportDialog,
                     enabled = uiState.filteredTransactions.isNotEmpty(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
+                        .semantics { contentDescription = descExportCsv }
                         .testTag("ledger_export_csv_button")
                 ) {
                     Icon(
                         imageVector = Icons.Filled.FileDownload,
-                        contentDescription = stringResource(R.string.desc_export_csv)
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
                     )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Excel", maxLines = 1)
                 }
             }
         }
@@ -429,6 +438,93 @@ fun LedgerScreen(
                     modifier = Modifier.testTag("view_mode_${mode.name.lowercase()}")
                 ) {
                     Text(mode.label)
+                }
+            }
+        }
+
+        if (uiState.filteredTransactions.isNotEmpty()) {
+            val filteredAmountH = remember(uiState.filteredTransactions) {
+                uiState.filteredTransactions.sumOf { it.amountH }
+            }
+            val filteredBonusI = remember(uiState.filteredTransactions) {
+                uiState.filteredTransactions.sumOf { it.bonusI }
+            }
+            val filteredFraisJ = remember(uiState.filteredTransactions) {
+                uiState.filteredTransactions.sumOf { it.fraisJ }
+            }
+            val filteredProfitM = remember(uiState.filteredTransactions) {
+                uiState.filteredTransactions.sumOf { it.tombonyM }
+            }
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .testTag("ledger_filtered_summary_ribbon")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Vola H",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = Formatters.formatAr(filteredAmountH),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.weight(0.75f)
+                    ) {
+                        Text(
+                            text = "I / J",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${Formatters.formatNumber(filteredBonusI)} / ${Formatters.formatNumber(filteredFraisJ)}",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = JetBrainsMonoFontFamily
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Tombony (M)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = Formatters.formatAr(filteredProfitM),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = if (filteredProfitM >= 0L) DepotEmerald else MaterialTheme.colorScheme.error,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

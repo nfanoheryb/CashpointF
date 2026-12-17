@@ -25,9 +25,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TableChart
@@ -86,6 +88,7 @@ private enum class AppTab(
     val unselectedIcon: ImageVector
 ) {
     DASHBOARD(R.string.tab_dashboard, Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
+    ANALYTICS(R.string.tab_analytics, Icons.Filled.BarChart, Icons.Outlined.BarChart),
     LEDGER(R.string.tab_ledger, Icons.Filled.TableChart, Icons.Outlined.TableChart),
     SETTINGS(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
@@ -183,6 +186,35 @@ fun CashPointApp(
                 viewModel.postStatusMessage("Nahazo alalana ny famakiana SMS ho azy!")
             } else {
                 viewModel.postStatusMessage("Tsy nahazo alalana SMS. Afaka mampiasa \"Coller SMS\" ihany ianao.")
+            }
+        }
+    }
+
+    val createXlsxLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val xlsxBytes = withContext(Dispatchers.Default) {
+                    viewModel.buildXlsxBytes(shopName = shopName, shopPhone = shopPhone)
+                }
+                val ok = withContext(Dispatchers.IO) {
+                    try {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(xlsxBytes)
+                        }
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+                if (ok) {
+                    viewModel.postStatusMessage("Voatahiry soa aman-tsara ny rakitra Excel (.xlsx)!")
+                } else {
+                    viewModel.postStatusMessage("Tsy nahatahiry ny rakitra Excel (.xlsx).")
+                }
             }
         }
     }
@@ -391,6 +423,40 @@ fun CashPointApp(
         }
     }
 
+    val triggerSaveXlsx = {
+        suppressNextBackgroundLock = true
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.FRANCE).format(Date())
+        createXlsxLauncher.launch("cash_point_f_$stamp.xlsx")
+    }
+
+    val triggerShareXlsx = {
+        scope.launch {
+            val xlsxBytes = withContext(Dispatchers.Default) {
+                viewModel.buildXlsxBytes(shopName = shopName, shopPhone = shopPhone)
+            }
+            val file = withContext(Dispatchers.IO) {
+                val exportDir = File(context.cacheDir, "excel_exports").apply { mkdirs() }
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.FRANCE).format(Date())
+                File(exportDir, "cash_point_f_$stamp.xlsx").apply {
+                    writeBytes(xlsxBytes)
+                }
+            }
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "$shopName — Tatitra Excel")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            suppressNextBackgroundLock = true
+            context.startActivity(Intent.createChooser(shareIntent, "Sokafy na zarao Excel (.xlsx)"))
+        }
+    }
+
     val triggerSaveCsv = {
         suppressNextBackgroundLock = true
         val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.FRANCE).format(Date())
@@ -415,7 +481,7 @@ fun CashPointApp(
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/csv"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Cash Point F — Tabilao")
+                putExtra(Intent.EXTRA_SUBJECT, "$shopName — Tabilao")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             suppressNextBackgroundLock = true
@@ -601,6 +667,7 @@ fun CashPointApp(
                         onImportInboxSms = triggerImportInboxSms,
                         onOpenExportDialog = { showExportDialog = true },
                         onOpenLedger = { currentTab = AppTab.LEDGER },
+                        onOpenAnalytics = { currentTab = AppTab.ANALYTICS },
                         onOpenPendingValidationQueue = {
                             viewModel.setTypeFilter(TypeFilter.PENDING_VALIDATION)
                             currentTab = AppTab.LEDGER
@@ -609,6 +676,27 @@ fun CashPointApp(
                         onSelectTransaction = { selectedTransaction = it },
                         licenseStatus = licenseStatus,
                         onOpenLicenseDialog = { showLicenseDialog = true }
+                    )
+
+                    AppTab.ANALYTICS -> AnalyticsScreen(
+                        uiState = uiState,
+                        onSelectOperatorFilter = viewModel::setDashboardOperatorFilter,
+                        onSelectPeriodMode = viewModel::setPeriodMode,
+                        onStepPeriod = viewModel::stepPeriod,
+                        onResetPeriod = viewModel::resetPeriodToCurrent,
+                        onOpenExportDialog = { showExportDialog = true },
+                        onOpenLedgerWithType = { txType ->
+                            val filter = when (txType) {
+                                com.example.data.local.TransactionType.DEPOT -> TypeFilter.DEPOT
+                                com.example.data.local.TransactionType.RETRAIT -> TypeFilter.RETRAIT
+                                com.example.data.local.TransactionType.FAHANA -> TypeFilter.FAHANA
+                                com.example.data.local.TransactionType.FACTURE -> TypeFilter.FACTURE
+                                com.example.data.local.TransactionType.TRANSFERT_MIDITRA -> TypeFilter.TRANSFERT_MIDITRA
+                                com.example.data.local.TransactionType.TRANSFERT_MIVOAKA -> TypeFilter.TRANSFERT_MIVOAKA
+                            }
+                            viewModel.setTypeFilter(filter)
+                            currentTab = AppTab.LEDGER
+                        }
                     )
 
                     AppTab.LEDGER -> LedgerScreen(
@@ -731,6 +819,8 @@ fun CashPointApp(
     if (showExportDialog) {
         ExportCsvDialog(
             transactionCount = uiState.filteredTransactions.size,
+            onSaveXlsx = triggerSaveXlsx,
+            onShareXlsx = { triggerShareXlsx() },
             onSaveToDevice = triggerSaveCsv,
             onShareCsv = { triggerShareCsv() },
             onDismiss = { showExportDialog = false }

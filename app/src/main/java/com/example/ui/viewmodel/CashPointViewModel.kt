@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.export.CsvExporter
+import com.example.data.export.XlsxExporter
 import com.example.data.local.FactureBracketEntity
 import com.example.data.local.FeeBracketEntity
 import com.example.data.local.MvolaTransactionEntity
@@ -603,6 +604,14 @@ class CashPointViewModel(
 
     fun buildCsvContent(): String {
         return CsvExporter.toCsvString(uiState.value.filteredTransactions)
+    }
+
+    fun buildXlsxBytes(shopName: String, shopPhone: String): ByteArray {
+        return XlsxExporter.toXlsxBytes(
+            transactions = uiState.value.filteredTransactions,
+            shopName = shopName,
+            shopPhone = shopPhone
+        )
     }
 
     companion object {
