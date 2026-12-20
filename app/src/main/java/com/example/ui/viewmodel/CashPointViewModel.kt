@@ -421,11 +421,17 @@ class CashPointViewModel(
         }
     }
 
-    fun updateFactureTransaction(tx: MvolaTransactionEntity, bonusI: Long, fraisJ: Long) {
+    fun updateFactureTransaction(
+        tx: MvolaTransactionEntity,
+        bonusI: Long,
+        fraisJ: Long,
+        saranyK: Long = tx.mandefaSyMakaK
+    ) {
         viewModelScope.launch {
-            repository.updateFactureTransaction(tx, bonusI, fraisJ)
+            repository.updateFactureTransaction(tx, bonusI, fraisJ, saranyK)
+            val profit = saranyK.coerceAtLeast(0L) - fraisJ.coerceAtLeast(0L) + bonusI.coerceAtLeast(0L)
             filterState.update {
-                it.copy(statusMessage = "Voahova ny kajy Faktiora (${tx.refId}): M = ${Formatters.formatAr(bonusI.coerceAtLeast(0L) - fraisJ.coerceAtLeast(0L))}.")
+                it.copy(statusMessage = "Voahova ny kajy Faktiora (${tx.refId}): M = ${Formatters.formatAr(profit)}.")
             }
         }
     }
@@ -576,6 +582,18 @@ class CashPointViewModel(
             val suffix = if (updatedCount > 0) " ($updatedCount Faktiora nohavaozina kajy)" else ""
             filterState.update {
                 it.copy(statusMessage = "Ovaina ho J = ${Formatters.formatAr(safeJ)} ny tabilao Faktiora$suffix.")
+            }
+        }
+    }
+
+    fun setAllFactureBracketsSaranyK(saranyK: Long) {
+        viewModelScope.launch {
+            val safeK = saranyK.coerceAtLeast(0L)
+            repository.setAllFactureBracketsSaranyK(safeK)
+            val updatedCount = repository.recalculateAllFactureProfits()
+            val suffix = if (updatedCount > 0) " ($updatedCount Faktiora nohavaozina kajy)" else ""
+            filterState.update {
+                it.copy(statusMessage = "Ovaina ho K = ${Formatters.formatAr(safeK)} ny tabilao Faktiora$suffix.")
             }
         }
     }

@@ -11,7 +11,7 @@ import java.util.concurrent.Executors
 
 @Database(
     entities = [MvolaTransactionEntity::class, FeeBracketEntity::class, FactureBracketEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(MvolaConverters::class)
@@ -63,6 +63,14 @@ abstract class CashPointDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE facture_brackets ADD COLUMN saranyK INTEGER NOT NULL DEFAULT 600"
+                )
+            }
+        }
+
         fun getInstance(context: Context): CashPointDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -70,7 +78,7 @@ abstract class CashPointDatabase : RoomDatabase() {
                     CashPointDatabase::class.java,
                     "cash_point_f.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)

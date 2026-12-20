@@ -729,6 +729,7 @@ fun CashPointApp(
                         onRecalculateDepotProfits = viewModel::recalculateDepotProfits,
                         onRecalculateFactureProfits = viewModel::recalculateFactureProfits,
                         onSetAllFactureFraisJ = viewModel::setAllFactureBracketsFraisJ,
+                        onSetAllFactureSaranyK = viewModel::setAllFactureBracketsSaranyK,
                         isLockEnabled = isLockEnabled,
                         autoLockOnBackground = autoLockOnBackground,
                         isDeviceSecure = isDeviceSecure,
@@ -851,9 +852,9 @@ fun CashPointApp(
     editingFactureTransaction?.let { tx ->
         EditFactureTransactionDialog(
             transaction = tx,
-            onConfirm = { updatedTx, bonusI, fraisJ ->
+            onConfirm = { updatedTx, bonusI, fraisJ, saranyK ->
                 editingFactureTransaction = null
-                viewModel.updateFactureTransaction(updatedTx, bonusI, fraisJ)
+                viewModel.updateFactureTransaction(updatedTx, bonusI, fraisJ, saranyK)
             },
             onDismiss = { editingFactureTransaction = null }
         )

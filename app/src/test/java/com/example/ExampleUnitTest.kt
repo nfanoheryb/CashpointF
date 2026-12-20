@@ -78,7 +78,8 @@ class MvolaSmsParserAndProfitTest {
         assertEquals(5_991L, facture.amountH)
         assertEquals(153L, facture.bonusI)
         assertEquals(500L, facture.fraisJ)
-        assertEquals(153L - 500L, facture.tombonyM)
+        assertEquals(600L, facture.mandefaSyMakaK)
+        assertEquals(600L - 500L + 153L, facture.tombonyM)
 
         val depotSms = "Depot de 20550 Ar vers le 0326955991 reussi. Commission: 188 Ar. Nouveau Solde : 1207901 Ar. Trans Id: CI261201.1727.C91649."
         val depot = ProfitCalculator.calculate(MvolaSmsParser.parseSingle(depotSms)!!, brackets, factureBrackets)
@@ -118,8 +119,9 @@ class MvolaSmsParserAndProfitTest {
         assertEquals(7_015L, mvolaFacture.amountH)
         assertEquals(142L, mvolaFacture.bonusI)
         assertEquals(500L, mvolaFacture.fraisJ)
-        assertEquals(142L - 500L, mvolaFacture.tombonyM)
-        assertEquals(142L - 500L, ProfitCalculator.recalculateFacture(mvolaFacture, factureBrackets).tombonyM)
+        assertEquals(600L, mvolaFacture.mandefaSyMakaK)
+        assertEquals(600L - 500L + 142L, mvolaFacture.tombonyM)
+        assertEquals(600L - 500L + 142L, ProfitCalculator.recalculateFacture(mvolaFacture, factureBrackets).tombonyM)
         assertEquals(221_951L, mvolaFacture.solde)
         assertEquals("12155763893", mvolaFacture.refId)
 
@@ -339,7 +341,8 @@ class MvolaSmsParserAndProfitTest {
         assertEquals(30_142L, tx1.amountH)
         assertEquals(354L, tx1.bonusI)
         assertEquals(500L, tx1.fraisJ)
-        assertEquals(354L - 500L, tx1.tombonyM)
+        assertEquals(600L, tx1.mandefaSyMakaK)
+        assertEquals(600L - 500L + 354L, tx1.tombonyM)
         assertEquals(1_646_248L, tx1.solde)
         assertEquals("PP261216.1404.C79485", tx1.refId)
 
@@ -350,22 +353,27 @@ class MvolaSmsParserAndProfitTest {
         assertEquals("JIRAMA • M RANDRIANARISOA GIL", tx2.name)
         assertEquals(45_329L, tx2.amountH)
         assertEquals(315L, tx2.bonusI)
+        assertEquals(600L, tx2.mandefaSyMakaK)
+        assertEquals(600L - 500L + 315L, tx2.tombonyM)
 
-        // Simulate legacy stored row where Commision failed to parse (bonusI = 0, tombonyM = -500)
-        val legacyBroken = tx1.copy(bonusI = 0L, fraisJ = 500L, tombonyM = -500L, manualOverride = false)
+        // Simulate legacy stored row where Commision failed to parse and K was 0 (bonusI = 0, K = 0, tombonyM = -500)
+        val legacyBroken = tx1.copy(bonusI = 0L, fraisJ = 500L, mandefaSyMakaK = 0L, tombonyM = -500L, manualOverride = false)
         val zeroJBrackets = factureBrackets.map { it.copy(vidinyMandefaJ = 0L) }
         val fixed = ProfitCalculator.recalculateFacture(legacyBroken, zeroJBrackets)
         assertEquals(354L, fixed.bonusI)
         assertEquals(0L, fixed.fraisJ)
-        assertEquals(354L, fixed.tombonyM)
+        assertEquals(600L, fixed.mandefaSyMakaK)
+        assertEquals(600L - 0L + 354L, fixed.tombonyM)
 
-        // Manual edit sets manualOverride = true so table recalculation preserves custom values
-        val manual = ProfitCalculator.updateFacture(legacyBroken, bonusI = 354L, fraisJ = 100L)
+        // Manual edit sets manualOverride = true so table recalculation preserves custom K, J, I values
+        val manual = ProfitCalculator.updateFacture(legacyBroken, bonusI = 354L, fraisJ = 100L, saranyK = 700L)
         assertTrue(manual.manualOverride)
-        assertEquals(254L, manual.tombonyM)
+        assertEquals(700L, manual.mandefaSyMakaK)
+        assertEquals(700L - 100L + 354L, manual.tombonyM)
         val afterRecalc = ProfitCalculator.recalculateFacture(manual, factureBrackets)
+        assertEquals(700L, afterRecalc.mandefaSyMakaK)
         assertEquals(100L, afterRecalc.fraisJ)
-        assertEquals(254L, afterRecalc.tombonyM)
+        assertEquals(700L - 100L + 354L, afterRecalc.tombonyM)
     }
 
     @Test
@@ -410,7 +418,9 @@ class MvolaSmsParserAndProfitTest {
 
         val sheet1 = entries.getValue("xl/worksheets/sheet1.xml")
         assertTrue(sheet1.contains("A &amp; B &lt;Test&gt;"))
+        assertTrue(sheet1.contains("<v>600</v>"))
         assertTrue(sheet1.contains("<f>SUM(I2:I3)</f>"))
+        assertTrue(sheet1.contains("<f>SUM(L2:L3)</f>"))
         assertTrue(sheet1.contains("<f>SUM(N2:N3)</f>"))
         assertTrue(sheet1.contains("TOTALY"))
 

@@ -56,7 +56,7 @@ class CashPointRepository(private val dao: MvolaDao) {
                 val existingFacture = dao.getFactureBracketsOnce()
                 val seenFacture = HashSet<String>()
                 for (item in existingFacture) {
-                    val key = "${item.minAmount}:${item.maxAmount}:${item.bonusI}:${item.vidinyMandefaJ}"
+                    val key = "${item.minAmount}:${item.maxAmount}:${item.bonusI}:${item.vidinyMandefaJ}:${item.saranyK}"
                     if (!seenFacture.add(key)) {
                         dao.deleteFactureBracketById(item.id)
                     }
@@ -121,9 +121,10 @@ class CashPointRepository(private val dao: MvolaDao) {
     suspend fun updateFactureTransaction(
         transaction: MvolaTransactionEntity,
         bonusI: Long,
-        fraisJ: Long
+        fraisJ: Long,
+        saranyK: Long = transaction.mandefaSyMakaK
     ) {
-        val updated = ProfitCalculator.updateFacture(transaction, bonusI, fraisJ)
+        val updated = ProfitCalculator.updateFacture(transaction, bonusI, fraisJ, saranyK)
         dao.updateTransaction(updated)
     }
 
@@ -182,6 +183,15 @@ class CashPointRepository(private val dao: MvolaDao) {
         val existing = dao.getFactureBracketsOnce()
         if (existing.isEmpty()) return
         val updated = existing.map { it.copy(vidinyMandefaJ = safeFrais) }
+        dao.insertFactureBrackets(updated)
+    }
+
+    suspend fun setAllFactureBracketsSaranyK(saranyK: Long) {
+        ensureDefaultFeeBrackets()
+        val safeK = saranyK.coerceAtLeast(0L)
+        val existing = dao.getFactureBracketsOnce()
+        if (existing.isEmpty()) return
+        val updated = existing.map { it.copy(saranyK = safeK) }
         dao.insertFactureBrackets(updated)
     }
 

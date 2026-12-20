@@ -64,21 +64,22 @@ data class FactureBracketEntity(
     val minAmount: Long,
     val maxAmount: Long,
     val bonusI: Long,
-    val vidinyMandefaJ: Long = 500L
+    val vidinyMandefaJ: Long = 500L,
+    val saranyK: Long = 600L
 )
 
 object DefaultFactureBrackets {
     val ALL: List<FactureBracketEntity> = listOf(
-        FactureBracketEntity(minAmount = 100L, maxAmount = 1_000L, bonusI = 10L, vidinyMandefaJ = 500L),
-        FactureBracketEntity(minAmount = 1_000L, maxAmount = 5_150L, bonusI = 67L, vidinyMandefaJ = 500L),
-        FactureBracketEntity(minAmount = 5_200L, maxAmount = 10_300L, bonusI = 142L, vidinyMandefaJ = 500L),
-        FactureBracketEntity(minAmount = 10_400L, maxAmount = 20_600L, bonusI = 208L, vidinyMandefaJ = 500L),
-        FactureBracketEntity(minAmount = 20_700L, maxAmount = 25_000L, bonusI = 208L, vidinyMandefaJ = 500L),
-        FactureBracketEntity(minAmount = 25_001L, maxAmount = 50_000L, bonusI = 292L, vidinyMandefaJ = 500L),
-        FactureBracketEntity(minAmount = 50_001L, maxAmount = 100_000L, bonusI = 333L, vidinyMandefaJ = 500L),
-        FactureBracketEntity(minAmount = 101_900L, maxAmount = 250_000L, bonusI = 667L, vidinyMandefaJ = 500L),
-        FactureBracketEntity(minAmount = 250_000L, maxAmount = 505_000L, bonusI = 667L, vidinyMandefaJ = 500L),
-        FactureBracketEntity(minAmount = 506_000L, maxAmount = 1_009_000L, bonusI = 913L, vidinyMandefaJ = 500L),
-        FactureBracketEntity(minAmount = 1_009_500L, maxAmount = 2_014_700L, bonusI = 1_458L, vidinyMandefaJ = 500L)
+        FactureBracketEntity(minAmount = 100L, maxAmount = 1_000L, bonusI = 10L, vidinyMandefaJ = 500L, saranyK = 600L),
+        FactureBracketEntity(minAmount = 1_000L, maxAmount = 5_150L, bonusI = 67L, vidinyMandefaJ = 500L, saranyK = 600L),
+        FactureBracketEntity(minAmount = 5_200L, maxAmount = 10_300L, bonusI = 142L, vidinyMandefaJ = 500L, saranyK = 600L),
+        FactureBracketEntity(minAmount = 10_400L, maxAmount = 20_600L, bonusI = 208L, vidinyMandefaJ = 500L, saranyK = 600L),
+        FactureBracketEntity(minAmount = 20_700L, maxAmount = 25_000L, bonusI = 208L, vidinyMandefaJ = 500L, saranyK = 600L),
+        FactureBracketEntity(minAmount = 25_001L, maxAmount = 50_000L, bonusI = 292L, vidinyMandefaJ = 500L, saranyK = 600L),
+        FactureBracketEntity(minAmount = 50_001L, maxAmount = 100_000L, bonusI = 333L, vidinyMandefaJ = 500L, saranyK = 600L),
+        FactureBracketEntity(minAmount = 101_900L, maxAmount = 250_000L, bonusI = 667L, vidinyMandefaJ = 500L, saranyK = 600L),
+        FactureBracketEntity(minAmount = 250_000L, maxAmount = 505_000L, bonusI = 667L, vidinyMandefaJ = 500L, saranyK = 600L),
+        FactureBracketEntity(minAmount = 506_000L, maxAmount = 1_009_000L, bonusI = 913L, vidinyMandefaJ = 500L, saranyK = 600L),
+        FactureBracketEntity(minAmount = 1_009_500L, maxAmount = 2_014_700L, bonusI = 1_458L, vidinyMandefaJ = 500L, saranyK = 600L)
     )
 }

@@ -385,30 +385,41 @@ class CashPointRepositoryAndViewModelTest {
         val collectJob = launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
 
-        // Startup recalculation automatically recovers bonusI from rawSms!
+        // Startup recalculation automatically recovers bonusI from rawSms and applies default K = 600 Ar!
         val afterStartup = dao.getAllTransactionsOnce().associateBy { it.refId }
         assertEquals(354L, afterStartup["PP261216.1404.C79485"]!!.bonusI)
-        assertEquals(354L - 500L, afterStartup["PP261216.1404.C79485"]!!.tombonyM)
+        assertEquals(600L, afterStartup["PP261216.1404.C79485"]!!.mandefaSyMakaK)
+        assertEquals(600L - 500L + 354L, afterStartup["PP261216.1404.C79485"]!!.tombonyM)
         assertEquals(315L, afterStartup["PP261216.1405.C79486"]!!.bonusI)
+        assertEquals(600L - 500L + 315L, afterStartup["PP261216.1405.C79486"]!!.tombonyM)
 
-        // Manual edit on row 1 sets J = 0 -> M = 354 Ar and protects from table updates
-        viewModel.updateFactureTransaction(afterStartup["PP261216.1404.C79485"]!!, bonusI = 354L, fraisJ = 0L)
+        // Manual edit on row 1 sets K = 600, J = 0 -> M = 954 Ar and protects from table updates
+        viewModel.updateFactureTransaction(afterStartup["PP261216.1404.C79485"]!!, bonusI = 354L, fraisJ = 0L, saranyK = 600L)
         advanceUntilIdle()
-        assertEquals(354L, dao.getAllTransactionsOnce().first { it.refId == "PP261216.1404.C79485" }.tombonyM)
+        assertEquals(954L, dao.getAllTransactionsOnce().first { it.refId == "PP261216.1404.C79485" }.tombonyM)
 
-        // Bulk J = 0 Ar updates row 2 to M = 315 Ar
+        // Bulk J = 0 Ar updates row 2 to M = 600 - 0 + 315 = 915 Ar
         viewModel.setAllFactureBracketsFraisJ(0L)
         advanceUntilIdle()
-        assertEquals(315L, dao.getAllTransactionsOnce().first { it.refId == "PP261216.1405.C79486" }.tombonyM)
+        assertEquals(915L, dao.getAllTransactionsOnce().first { it.refId == "PP261216.1405.C79486" }.tombonyM)
 
-        // Bulk J = 500 Ar updates row 2 back, while row 1 keeps its manual J = 0
+        // Bulk K = 0 Ar updates row 2 to M = 0 - 0 + 315 = 315 Ar, row 1 stays protected
+        viewModel.setAllFactureBracketsSaranyK(0L)
+        advanceUntilIdle()
+        assertEquals(315L, dao.getAllTransactionsOnce().first { it.refId == "PP261216.1405.C79486" }.tombonyM)
+        assertEquals(600L, dao.getAllTransactionsOnce().first { it.refId == "PP261216.1404.C79485" }.mandefaSyMakaK)
+
+        // Bulk J = 500 Ar and K = 600 Ar updates row 2 back to 415 Ar, while row 1 keeps its manual K=600, J=0
         viewModel.setAllFactureBracketsFraisJ(500L)
+        viewModel.setAllFactureBracketsSaranyK(600L)
         advanceUntilIdle()
         val finalMap = dao.getAllTransactionsOnce().associateBy { it.refId }
+        assertEquals(600L, finalMap["PP261216.1404.C79485"]!!.mandefaSyMakaK)
         assertEquals(0L, finalMap["PP261216.1404.C79485"]!!.fraisJ)
-        assertEquals(354L, finalMap["PP261216.1404.C79485"]!!.tombonyM)
+        assertEquals(954L, finalMap["PP261216.1404.C79485"]!!.tombonyM)
+        assertEquals(600L, finalMap["PP261216.1405.C79486"]!!.mandefaSyMakaK)
         assertEquals(500L, finalMap["PP261216.1405.C79486"]!!.fraisJ)
-        assertEquals(315L - 500L, finalMap["PP261216.1405.C79486"]!!.tombonyM)
+        assertEquals(600L - 500L + 315L, finalMap["PP261216.1405.C79486"]!!.tombonyM)
 
         collectJob.cancel()
     }

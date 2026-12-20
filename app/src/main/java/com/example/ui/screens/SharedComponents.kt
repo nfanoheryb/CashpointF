@@ -379,18 +379,22 @@ fun ValidateDepotDialog(
 @Composable
 fun EditFactureTransactionDialog(
     transaction: MvolaTransactionEntity,
-    onConfirm: (MvolaTransactionEntity, Long, Long) -> Unit,
+    onConfirm: (MvolaTransactionEntity, Long, Long, Long) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var saranyKText by remember(transaction.id) {
+        mutableStateOf(transaction.mandefaSyMakaK.toString())
+    }
     var bonusText by remember(transaction.id) {
         mutableStateOf(transaction.bonusI.toString())
     }
     var fraisText by remember(transaction.id) {
         mutableStateOf(transaction.fraisJ.toString())
     }
+    val parsedK = saranyKText.toLongOrNull() ?: 0L
     val parsedBonus = bonusText.toLongOrNull() ?: 0L
     val parsedFrais = fraisText.toLongOrNull() ?: 0L
-    val previewProfit = parsedBonus - parsedFrais
+    val previewProfit = parsedK - parsedFrais + parsedBonus
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -404,21 +408,46 @@ fun EditFactureTransactionDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "${transaction.name} • ${transaction.phoneNumber}\nVola (H): ${Formatters.formatAr(transaction.amountH)}",
                     style = MaterialTheme.typography.bodyMedium
                 )
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = parsedK == 600L,
+                        onClick = { saranyKText = "600" },
+                        label = { Text("K = 600 Ar") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("facture_k_600_chip")
+                    )
+                    FilterChip(
+                        selected = parsedK == 0L,
+                        onClick = { saranyKText = "0" },
+                        label = { Text("Tsisy (K = 0)") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("facture_k_zero_chip")
+                    )
+                }
+
                 OutlinedTextField(
-                    value = bonusText,
-                    onValueChange = { bonusText = it.filter(Char::isDigit) },
-                    label = { Text("Bonus / Tombony ao amin'ny SMS (I)") },
+                    value = saranyKText,
+                    onValueChange = { saranyKText = it.filter(Char::isDigit) },
+                    label = { Text("Sarany / Mandefa K (Ar)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("edit_facture_bonus_input")
+                        .testTag("edit_facture_k_input")
                 )
 
                 Row(
@@ -454,6 +483,17 @@ fun EditFactureTransactionDialog(
                         .testTag("edit_facture_frais_input")
                 )
 
+                OutlinedTextField(
+                    value = bonusText,
+                    onValueChange = { bonusText = it.filter(Char::isDigit) },
+                    label = { Text("Bonus / Tombony ao amin'ny SMS (I)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_facture_bonus_input")
+                )
+
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = MaterialTheme.shapes.medium,
@@ -463,18 +503,19 @@ fun EditFactureTransactionDialog(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        DetailRow("Bonus (I)", Formatters.formatAr(parsedBonus))
+                        DetailRow("Sarany / Mandefa (K)", Formatters.formatAr(parsedK))
                         DetailRow("Vola miala (J)", Formatters.formatAr(parsedFrais))
+                        DetailRow("Bonus / SMS (I)", Formatters.formatAr(parsedBonus))
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        DetailRow("Tombony (M = I - J)", Formatters.formatAr(previewProfit), highlight = true)
+                        DetailRow("Tombony (M = K - J + I)", Formatters.formatAr(previewProfit), highlight = true)
                     }
                 }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(transaction, parsedBonus, parsedFrais) },
-                enabled = bonusText.isNotEmpty() && fraisText.isNotEmpty(),
+                onClick = { onConfirm(transaction, parsedBonus, parsedFrais, parsedK) },
+                enabled = saranyKText.isNotEmpty() && bonusText.isNotEmpty() && fraisText.isNotEmpty(),
                 modifier = Modifier.testTag("confirm_edit_facture_button")
             ) {
                 Text("Tahirizo")
@@ -685,7 +726,7 @@ fun TransactionDetailSheet(
                 ) {
                     Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Hanova Bonus (I) sy Vola miala (J)")
+                    Text("Hanova K, J, sy Bonus (I)")
                 }
             }
 
@@ -713,7 +754,8 @@ fun TransactionDetailSheet(
                         }
                         TransactionType.RETRAIT ->
                             "Bonus (I) = ${Formatters.formatNumber(transaction.bonusI)}"
-                        TransactionType.FACTURE,
+                        TransactionType.FACTURE ->
+                            "K (${Formatters.formatNumber(transaction.mandefaSyMakaK)}) - J (${Formatters.formatNumber(transaction.fraisJ)}) + I (${Formatters.formatNumber(transaction.bonusI)})"
                         TransactionType.FAHANA,
                         TransactionType.TRANSFERT_MIDITRA ->
                             "I (${Formatters.formatNumber(transaction.bonusI)}) - J (${Formatters.formatNumber(transaction.fraisJ)})"

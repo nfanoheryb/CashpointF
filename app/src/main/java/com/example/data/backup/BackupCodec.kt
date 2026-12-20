@@ -16,7 +16,7 @@ data class BackupPayload(
 
 object BackupCodec {
 
-    private const val BACKUP_FORMAT_VERSION = 3
+    private const val BACKUP_FORMAT_VERSION = 4
 
     fun encode(
         transactions: List<MvolaTransactionEntity>,
@@ -46,6 +46,7 @@ object BackupCodec {
             obj.put("maxAmount", bracket.maxAmount)
             obj.put("bonusI", bracket.bonusI)
             obj.put("vidinyMandefaJ", bracket.vidinyMandefaJ)
+            obj.put("saranyK", bracket.saranyK)
             factureArray.put(obj)
         }
         root.put("factureBrackets", factureArray)
@@ -147,7 +148,8 @@ object BackupCodec {
                             minAmount = obj.optLong("minAmount", 0L),
                             maxAmount = obj.optLong("maxAmount", 0L),
                             bonusI = obj.optLong("bonusI", 0L),
-                            vidinyMandefaJ = obj.optLong("vidinyMandefaJ", 500L)
+                            vidinyMandefaJ = obj.optLong("vidinyMandefaJ", 500L),
+                            saranyK = obj.optLong("saranyK", 600L)
                         )
                     )
                 }

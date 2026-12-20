@@ -52,7 +52,8 @@ object ProfitCalculator {
                     bracket != null -> bracket.vidinyMandefaJ
                     else -> 500L
                 }
-                val tombonyM = bonusI - fraisJ
+                val saranyK = bracket?.saranyK ?: 600L
+                val tombonyM = saranyK - fraisJ + bonusI
                 MvolaTransactionEntity(
                     operator = parsed.operator,
                     type = parsed.type,
@@ -66,7 +67,7 @@ object ProfitCalculator {
                     amountH = parsed.amountH,
                     bonusI = bonusI,
                     fraisJ = fraisJ,
-                    mandefaSyMakaK = 0L,
+                    mandefaSyMakaK = saranyK,
                     vidinyMakaL = 0L,
                     tombonyM = tombonyM,
                     needsValidation = false,
@@ -209,14 +210,18 @@ object ProfitCalculator {
     fun updateFacture(
         existing: MvolaTransactionEntity,
         bonusI: Long,
-        fraisJ: Long
+        fraisJ: Long,
+        saranyK: Long = existing.mandefaSyMakaK
     ): MvolaTransactionEntity {
         val safeBonus = bonusI.coerceAtLeast(0L)
         val safeFrais = fraisJ.coerceAtLeast(0L)
+        val safeK = saranyK.coerceAtLeast(0L)
         return existing.copy(
             bonusI = safeBonus,
             fraisJ = safeFrais,
-            tombonyM = safeBonus - safeFrais,
+            mandefaSyMakaK = safeK,
+            vidinyMakaL = 0L,
+            tombonyM = safeK - safeFrais + safeBonus,
             manualOverride = true
         )
     }
@@ -242,10 +247,13 @@ object ProfitCalculator {
             bracket != null -> bracket.vidinyMandefaJ
             else -> existing.fraisJ
         }
+        val saranyK = bracket?.saranyK ?: existing.mandefaSyMakaK
         return existing.copy(
             bonusI = bonusI,
             fraisJ = fraisJ,
-            tombonyM = bonusI - fraisJ
+            mandefaSyMakaK = saranyK,
+            vidinyMakaL = 0L,
+            tombonyM = saranyK - fraisJ + bonusI
         )
     }
 
