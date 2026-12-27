@@ -3,6 +3,7 @@ package com.example.data.parser
 import com.example.data.local.OperatorType
 import com.example.data.local.TransactionType
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -212,9 +213,11 @@ object MvolaSmsParser {
             val name = match.groupValues[1].trim()
             val phone = match.groupValues[2].trim()
             val amountH = parseAmount(match.groupValues[3]) ?: return null
-            val dateText = match.groupValues[4].trim().replace('-', '/')
-            val timeText = match.groupValues[5].trim().replace('h', ':').replace('H', ':')
-            val timestamp = parseDateTimeToMillis(dateText, timeText, fallbackTimestampMillis)
+            val (dateText, timeText, timestamp) = sanitizeDateTime(
+                match.groupValues[4],
+                match.groupValues[5],
+                fallbackTimestampMillis
+            )
             return ParsedSms(
                 operator = OperatorType.MVOLA,
                 type = TransactionType.DEPOT,
@@ -239,9 +242,11 @@ object MvolaSmsParser {
             val amountH = parseAmount(match.groupValues[1]) ?: return null
             val rawName = match.groupValues[2].trim()
             val phone = match.groupValues[3].trim()
-            val dateText = match.groupValues[4].trim().replace('-', '/')
-            val timeText = match.groupValues[5].trim().replace('h', ':').replace('H', ':')
-            val timestamp = parseDateTimeToMillis(dateText, timeText, fallbackTimestampMillis)
+            val (dateText, timeText, timestamp) = sanitizeDateTime(
+                match.groupValues[4],
+                match.groupValues[5],
+                fallbackTimestampMillis
+            )
             val txType = if (hasBonusOrCommission) {
                 TransactionType.RETRAIT
             } else {
@@ -274,9 +279,11 @@ object MvolaSmsParser {
             val amountH = parseAmount(match.groupValues[1]) ?: return null
             val rawName = match.groupValues[2].trim()
             val phone = match.groupValues[3].trim()
-            val dateText = match.groupValues[4].trim().replace('-', '/')
-            val timeText = match.groupValues[5].trim().replace('h', ':').replace('H', ':')
-            val timestamp = parseDateTimeToMillis(dateText, timeText, fallbackTimestampMillis)
+            val (dateText, timeText, timestamp) = sanitizeDateTime(
+                match.groupValues[4],
+                match.groupValues[5],
+                fallbackTimestampMillis
+            )
             return ParsedSms(
                 operator = OperatorType.MVOLA,
                 type = TransactionType.TRANSFERT_MIVOAKA,
@@ -300,9 +307,11 @@ object MvolaSmsParser {
             val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
             val amountH = parseAmount(match.groupValues[1]) ?: return null
             val biller = match.groupValues[2].trim()
-            val dateText = match.groupValues[3].trim().replace('-', '/')
-            val timeText = match.groupValues[4].trim().replace('h', ':').replace('H', ':')
-            val timestamp = parseDateTimeToMillis(dateText, timeText, fallbackTimestampMillis)
+            val (dateText, timeText, timestamp) = sanitizeDateTime(
+                match.groupValues[3],
+                match.groupValues[4],
+                fallbackTimestampMillis
+            )
             val displayName = if (!raison.isNullOrBlank()) "$biller • $raison" else biller
             return ParsedSms(
                 operator = OperatorType.MVOLA,
@@ -716,10 +725,7 @@ object MvolaSmsParser {
         fallbackMillis: Long
     ): Triple<String, String, Long> {
         dateTimeRegex.find(normalizedSms)?.let { match ->
-            val dateText = match.groupValues[1].trim().replace('-', '/')
-            val timeText = match.groupValues[2].trim().replace('h', ':').replace('H', ':')
-            val millis = parseDateTimeToMillis(dateText, timeText, fallbackMillis)
-            return Triple(dateText, timeText, millis)
+            return sanitizeDateTime(match.groupValues[1], match.groupValues[2], fallbackMillis)
         }
 
         transIdDateTimeRegex.find(refId)?.let { match ->
@@ -739,6 +745,33 @@ object MvolaSmsParser {
         }
 
         return Triple(formatDate(fallbackMillis), formatTime(fallbackMillis), fallbackMillis)
+    }
+
+    internal fun sanitizeDateTime(
+        dateText: String,
+        timeText: String,
+        fallbackMillis: Long
+    ): Triple<String, String, Long> {
+        val cleanDate = dateText.trim().replace('-', '/')
+        val cleanTime = timeText.trim().replace('h', ':').replace('H', ':')
+        val parsedMillis = parseDateTimeToMillis(cleanDate, cleanTime, Long.MIN_VALUE)
+        if (parsedMillis == Long.MIN_VALUE) {
+            return Triple(formatDate(fallbackMillis), formatTime(fallbackMillis), fallbackMillis)
+        }
+        val twoDaysMs = 2L * 86_400_000L
+        if (parsedMillis <= fallbackMillis + twoDaysMs) {
+            return Triple(cleanDate, cleanTime, parsedMillis)
+        }
+        val cal = Calendar.getInstance(Locale.FRANCE).apply {
+            timeInMillis = parsedMillis
+            add(Calendar.YEAR, -1)
+        }
+        val shiftedMillis = cal.timeInMillis
+        return if (shiftedMillis <= fallbackMillis + twoDaysMs) {
+            Triple(formatDate(shiftedMillis), formatTime(shiftedMillis), shiftedMillis)
+        } else {
+            Triple(formatDate(fallbackMillis), formatTime(fallbackMillis), fallbackMillis)
+        }
     }
 
     internal fun normalizeOrangePhone(raw: String): String {

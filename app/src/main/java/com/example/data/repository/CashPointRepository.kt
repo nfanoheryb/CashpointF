@@ -172,6 +172,27 @@ class CashPointRepository(
         return updated.size
     }
 
+    suspend fun repairFutureDatedTransactions(nowMillis: Long = System.currentTimeMillis()): Int {
+        val twoDaysMs = 2L * 86_400_000L
+        val futureRows = dao.getTransactionsAfterOnce(nowMillis + twoDaysMs)
+        if (futureRows.isEmpty()) return 0
+        val fixed = futureRows.map { tx ->
+            val refMillis = tx.createdAtMillis.takeIf { it in 1L..nowMillis } ?: nowMillis
+            val (fixedDate, fixedTime, fixedMillis) = MvolaSmsParser.sanitizeDateTime(
+                tx.dateText,
+                tx.timeText,
+                refMillis
+            )
+            tx.copy(
+                dateText = fixedDate,
+                timeText = fixedTime,
+                timestampMillis = fixedMillis
+            )
+        }
+        dao.updateTransactions(fixed)
+        return fixed.size
+    }
+
     suspend fun saveFactureBracket(bracket: FactureBracketEntity) {
         if (bracket.id == 0L) {
             dao.insertFactureBracket(bracket)

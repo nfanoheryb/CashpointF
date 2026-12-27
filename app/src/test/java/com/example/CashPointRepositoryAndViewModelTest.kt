@@ -9,6 +9,7 @@ import com.example.data.local.MvolaTransactionEntity
 import com.example.data.local.OperatorType
 import com.example.data.local.ShopProfileStore
 import com.example.data.local.TransactionType
+import com.example.data.parser.MvolaSmsParser
 import com.example.data.repository.CashPointRepository
 import com.example.ui.model.Formatters
 import com.example.ui.model.PeriodMode
@@ -51,6 +52,9 @@ private class FakeMvolaDao : MvolaDao {
 
     override suspend fun getTransactionsByTypeOnce(type: TransactionType): List<MvolaTransactionEntity> =
         transactions.value.filter { it.type == type }
+
+    override suspend fun getTransactionsAfterOnce(cutoffMillis: Long): List<MvolaTransactionEntity> =
+        transactions.value.filter { it.timestampMillis > cutoffMillis }
 
     override suspend fun insertTransaction(transaction: MvolaTransactionEntity): Long {
         if (transactions.value.any { it.refId == transaction.refId }) return -1L
@@ -420,6 +424,71 @@ class CashPointRepositoryAndViewModelTest {
         assertEquals(600L, finalMap["PP261216.1405.C79486"]!!.mandefaSyMakaK)
         assertEquals(500L, finalMap["PP261216.1405.C79486"]!!.fraisJ)
         assertEquals(600L - 500L + 315L, finalMap["PP261216.1405.C79486"]!!.tombonyM)
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `viewmodel auto-repairs stored 2027 MVola rows so they sort with 2026 Airtel rows and show on Androany`() = runTest {
+        val now2026 = MvolaSmsParser.parseDateTimeToMillis("27/12/26", "16:00", 0L)
+        val mvola2027Ts = MvolaSmsParser.parseDateTimeToMillis("27/12/27", "15:16", 0L)
+        val airtel2026Ts = MvolaSmsParser.parseDateTimeToMillis("27/12/26", "15:20", 0L)
+
+        dao.insertTransactions(
+            listOf(
+                MvolaTransactionEntity(
+                    operator = OperatorType.MVOLA,
+                    type = TransactionType.RETRAIT,
+                    refId = "13433857635",
+                    solde = 1_308_832L,
+                    name = "Olisoa Elmine",
+                    phoneNumber = "0383267012",
+                    dateText = "27/12/27",
+                    timeText = "15:16",
+                    timestampMillis = mvola2027Ts,
+                    createdAtMillis = now2026,
+                    amountH = 4_300L,
+                    bonusI = 58L,
+                    fraisJ = 0L,
+                    mandefaSyMakaK = 0L,
+                    vidinyMakaL = 0L,
+                    tombonyM = 58L,
+                    rawSms = "4 300 Ar recu de Olisoa Elmine 0383267012 le 27/12/27 a 15:16."
+                ),
+                MvolaTransactionEntity(
+                    operator = OperatorType.AIRTEL_MONEY,
+                    type = TransactionType.RETRAIT,
+                    refId = "CO261227.1520.A11111",
+                    solde = 250_000L,
+                    name = "Retrait Airtel",
+                    phoneNumber = "0331234567",
+                    dateText = "27/12/26",
+                    timeText = "15:20",
+                    timestampMillis = airtel2026Ts,
+                    createdAtMillis = now2026,
+                    amountH = 10_000L,
+                    bonusI = 100L,
+                    fraisJ = 0L,
+                    mandefaSyMakaK = 0L,
+                    vidinyMakaL = 0L,
+                    tombonyM = 100L,
+                    rawSms = "Vous avez recu 10000 Ar de *31234567"
+                )
+            )
+        )
+
+        val viewModel = CashPointViewModel(repository, nowMillisProvider = { now2026 })
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(2, state.periodTransactions.size)
+        // After repair, 15:20 Airtel sits ABOVE 15:16 MVola (both 27/12/26!)
+        assertEquals("CO261227.1520.A11111", state.filteredTransactions[0].refId)
+        assertEquals("13433857635", state.filteredTransactions[1].refId)
+        assertEquals("27/12/26", state.filteredTransactions[1].dateText)
+        assertEquals("15:16", state.filteredTransactions[1].timeText)
+        assertEquals(1_308_832L, state.metrics.mvolaLatestSolde)
 
         collectJob.cancel()
     }

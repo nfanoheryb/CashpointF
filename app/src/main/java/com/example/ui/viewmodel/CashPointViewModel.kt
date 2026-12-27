@@ -127,8 +127,14 @@ class CashPointViewModel(
     init {
         viewModelScope.launch {
             repository.ensureDefaultFeeBrackets()
+            val repaired = repository.repairFutureDatedTransactions(nowMillisProvider())
             repository.recalculateAllDepotProfits()
             repository.recalculateAllFactureProfits()
+            if (repaired > 0) {
+                filterState.update {
+                    it.copy(statusMessage = "Nahitsy ho taona marina ny SMS miisa $repaired.")
+                }
+            }
         }
     }
 
@@ -461,19 +467,21 @@ class CashPointViewModel(
             filterState.update { it.copy(isImporting = true) }
             try {
                 val summary = repository.ingestSmsMessages(messages)
+                val repaired = repository.repairFutureDatedTransactions(nowMillisProvider())
                 val allStored = repository.allTransactions.first()
                 val (todayStart, todayEnd) = Formatters.periodBounds(PeriodMode.DAILY, 0, nowMillisProvider())
                 val todayCount = allStored.count { it.timestampMillis in todayStart until todayEnd }
                 val totalCount = allStored.size
+                val repairedNote = if (repaired > 0) " (nahitsy taona: $repaired)" else ""
                 val msg = when {
                     summary.parsedCount == 0 ->
-                        "Nojerena SMS ${messages.size}, 0 no voafantatra. Rehetra: $totalCount, androany: $todayCount."
+                        "Nojerena SMS ${messages.size}, 0 no voafantatra. Rehetra: $totalCount, androany: $todayCount$repairedNote."
                     summary.insertedCount == 0 ->
-                        "Efa ao daholo (${summary.duplicateCount} mitovy). Rehetra: $totalCount, androany: $todayCount."
+                        "Efa ao daholo (${summary.duplicateCount} mitovy). Rehetra: $totalCount, androany: $todayCount$repairedNote."
                     summary.duplicateCount > 0 ->
-                        "SMS vaovao ${summary.insertedCount} nampidirina (${summary.duplicateCount} efa tao). Androany: $todayCount."
+                        "SMS vaovao ${summary.insertedCount} nampidirina (${summary.duplicateCount} efa tao). Androany: $todayCount$repairedNote."
                     else ->
-                        "SMS vaovao ${summary.insertedCount} nampidirina! Androany: $todayCount, rehetra: $totalCount."
+                        "SMS vaovao ${summary.insertedCount} nampidirina! Androany: $todayCount, rehetra: $totalCount$repairedNote."
                 }
                 filterState.update { it.copy(isImporting = false, statusMessage = msg) }
             } catch (e: Exception) {

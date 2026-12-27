@@ -468,10 +468,10 @@ fun LedgerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1.1f)) {
                         Text(
                             text = "Vola",
                             style = MaterialTheme.typography.labelSmall,
@@ -489,7 +489,7 @@ fun LedgerScreen(
                     }
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.weight(0.75f)
+                        modifier = Modifier.weight(0.95f)
                     ) {
                         Text(
                             text = "Bonus / Miala",

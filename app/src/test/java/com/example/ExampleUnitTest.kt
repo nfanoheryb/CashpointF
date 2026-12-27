@@ -549,4 +549,24 @@ class MvolaSmsParserAndProfitTest {
         val rSuffix = MvolaSmsParser.parseSingle(orangeSuffixSms)!!
         assertEquals("RC261204.0941.D53489", rSuffix.refId)
     }
+
+    @Test
+    fun `sanitizeDateTime normalizes MVola future year 27-12-27 to 27-12-26 preserving time`() {
+        val receivedOn2026 = MvolaSmsParser.parseDateTimeToMillis("27/12/26", "15:16", 0L)
+        val expected2026 = MvolaSmsParser.parseDateTimeToMillis("27/12/26", "15:16", 0L)
+        val mvolaRetrait2027 = "4 300 Ar recu de Olisoa Elmine 0383267012 le 27/12/27 a 15:16. Bonus: 58 Ar. Solde: 1 308 832 Ar. Ref: 13433857635"
+        val parsed = MvolaSmsParser.parseSingle(mvolaRetrait2027, receivedOn2026)!!
+        assertEquals("27/12/26", parsed.dateText)
+        assertEquals("15:16", parsed.timeText)
+        assertEquals(expected2026, parsed.timestampMillis)
+        assertEquals(4_300L, parsed.amountH)
+        assertEquals(1_308_832L, parsed.solde)
+
+        val mvolaDepot2027 = "Vous avez credite Jessica Clemence (0345439311) de 6 000 Ar le 27/12/27 a 15:01. Bonus: 58 Ar. Solde : 1 304 474 Ar. Ref: 13433118558"
+        val expectedDepot = MvolaSmsParser.parseDateTimeToMillis("27/12/26", "15:01", 0L)
+        val parsedDepot = MvolaSmsParser.parseSingle(mvolaDepot2027, receivedOn2026)!!
+        assertEquals("27/12/26", parsedDepot.dateText)
+        assertEquals("15:01", parsedDepot.timeText)
+        assertEquals(expectedDepot, parsedDepot.timestampMillis)
+    }
 }

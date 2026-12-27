@@ -18,6 +18,9 @@ interface MvolaDao {
     @Query("SELECT * FROM mvola_transactions WHERE type = :type ORDER BY timestampMillis DESC, id DESC")
     suspend fun getTransactionsByTypeOnce(type: TransactionType): List<MvolaTransactionEntity>
 
+    @Query("SELECT * FROM mvola_transactions WHERE timestampMillis > :cutoffMillis")
+    suspend fun getTransactionsAfterOnce(cutoffMillis: Long): List<MvolaTransactionEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTransaction(transaction: MvolaTransactionEntity): Long
 
