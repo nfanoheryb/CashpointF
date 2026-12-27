@@ -293,7 +293,7 @@ fun ValidateDepotDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "${transaction.name} • ${transaction.phoneNumber}\nVola (H): ${Formatters.formatAr(transaction.amountH)} • Bonus (I): ${Formatters.formatAr(transaction.bonusI)}",
+                    text = "${transaction.name} • ${transaction.phoneNumber}\nVola: ${Formatters.formatAr(transaction.amountH)} • Bonus: ${Formatters.formatAr(transaction.bonusI)}",
                     style = MaterialTheme.typography.bodyMedium
                 )
 
@@ -304,7 +304,7 @@ fun ValidateDepotDialog(
                     FilterChip(
                         selected = !hasFrais,
                         onClick = { hasFrais = false },
-                        label = { Text("Tsisy (J=0)") },
+                        label = { Text("Tsisy sarany") },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("validate_no_frais_chip")
@@ -312,7 +312,7 @@ fun ValidateDepotDialog(
                     FilterChip(
                         selected = hasFrais,
                         onClick = { hasFrais = true },
-                        label = { Text("Vola miala (J)") },
+                        label = { Text("Misy vola miala") },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("validate_with_frais_chip")
@@ -323,7 +323,7 @@ fun ValidateDepotDialog(
                     OutlinedTextField(
                         value = fraisText,
                         onValueChange = { fraisText = it.filter(Char::isDigit) },
-                        label = { Text("Vola miala / Alain'ny operatera J (Ar)") },
+                        label = { Text("Vola miala / Alain'ny operatera (Ar)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier
@@ -342,19 +342,19 @@ fun ValidateDepotDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (parsedFrais > 0L) {
-                            DetailRow("Mandefa/maka (K)", Formatters.formatAr(previewTx.mandefaSyMakaK))
-                            DetailRow("Vidiny maka (L)", Formatters.formatAr(previewTx.vidinyMakaL))
-                            DetailRow("Vola miala (J)", Formatters.formatAr(previewTx.fraisJ))
-                            DetailRow("Bonus (I)", Formatters.formatAr(previewTx.bonusI))
+                            DetailRow("Mandefa/maka", Formatters.formatAr(previewTx.mandefaSyMakaK))
+                            DetailRow("Vidiny maka", Formatters.formatAr(previewTx.vidinyMakaL))
+                            DetailRow("Vola miala", Formatters.formatAr(previewTx.fraisJ))
+                            DetailRow("Bonus", Formatters.formatAr(previewTx.bonusI))
                         } else {
                             Text(
-                                text = "Tsisy J (0 Ar) → Tsy miasa ny tabilao, ny Bonus (I) no azo.",
+                                text = "Tsisy vola miala → Ny bonus SMS no azo mivantana.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        DetailRow("Tombony (M)", Formatters.formatAr(previewTx.tombonyM), highlight = true)
+                        DetailRow("Tombony", Formatters.formatAr(previewTx.tombonyM), highlight = true)
                     }
                 }
             }
@@ -413,7 +413,7 @@ fun EditFactureTransactionDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "${transaction.name} • ${transaction.phoneNumber}\nVola (H): ${Formatters.formatAr(transaction.amountH)}",
+                    text = "${transaction.name} • ${transaction.phoneNumber}\nVola: ${Formatters.formatAr(transaction.amountH)}",
                     style = MaterialTheme.typography.bodyMedium
                 )
 
@@ -424,7 +424,7 @@ fun EditFactureTransactionDialog(
                     FilterChip(
                         selected = parsedK == 600L,
                         onClick = { saranyKText = "600" },
-                        label = { Text("K = 600 Ar") },
+                        label = { Text("Sarany 600 Ar") },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("facture_k_600_chip")
@@ -432,7 +432,7 @@ fun EditFactureTransactionDialog(
                     FilterChip(
                         selected = parsedK == 0L,
                         onClick = { saranyKText = "0" },
-                        label = { Text("Tsisy (K = 0)") },
+                        label = { Text("Tsisy sarany") },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("facture_k_zero_chip")
@@ -442,7 +442,7 @@ fun EditFactureTransactionDialog(
                 OutlinedTextField(
                     value = saranyKText,
                     onValueChange = { saranyKText = it.filter(Char::isDigit) },
-                    label = { Text("Sarany / Mandefa K (Ar)") },
+                    label = { Text("Sarany alaina (Ar)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier
@@ -457,7 +457,7 @@ fun EditFactureTransactionDialog(
                     FilterChip(
                         selected = parsedFrais == 0L,
                         onClick = { fraisText = "0" },
-                        label = { Text("Tsisy (J = 0)") },
+                        label = { Text("Tsisy miala") },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("facture_j_zero_chip")
@@ -465,7 +465,7 @@ fun EditFactureTransactionDialog(
                     FilterChip(
                         selected = parsedFrais == 500L,
                         onClick = { fraisText = "500" },
-                        label = { Text("J = 500 Ar") },
+                        label = { Text("Miala 500 Ar") },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("facture_j_500_chip")
@@ -475,7 +475,7 @@ fun EditFactureTransactionDialog(
                 OutlinedTextField(
                     value = fraisText,
                     onValueChange = { fraisText = it.filter(Char::isDigit) },
-                    label = { Text("Vola miala J (Ar)") },
+                    label = { Text("Vola miala (Ar)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier
@@ -486,7 +486,7 @@ fun EditFactureTransactionDialog(
                 OutlinedTextField(
                     value = bonusText,
                     onValueChange = { bonusText = it.filter(Char::isDigit) },
-                    label = { Text("Bonus / Tombony ao amin'ny SMS (I)") },
+                    label = { Text("Bonus ao amin'ny SMS (Ar)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier
@@ -503,11 +503,11 @@ fun EditFactureTransactionDialog(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        DetailRow("Sarany / Mandefa (K)", Formatters.formatAr(parsedK))
-                        DetailRow("Vola miala (J)", Formatters.formatAr(parsedFrais))
-                        DetailRow("Bonus / SMS (I)", Formatters.formatAr(parsedBonus))
+                        DetailRow("Sarany alaina", Formatters.formatAr(parsedK))
+                        DetailRow("Vola miala", Formatters.formatAr(parsedFrais))
+                        DetailRow("Bonus SMS", Formatters.formatAr(parsedBonus))
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        DetailRow("Tombony (M = K - J + I)", Formatters.formatAr(previewProfit), highlight = true)
+                        DetailRow("Tombony", Formatters.formatAr(previewProfit), highlight = true)
                     }
                 }
             }
@@ -708,9 +708,9 @@ fun TransactionDetailSheet(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         if (transaction.needsValidation) {
-                            "Hamarino ity $typeWord ity (Vola miala J)"
+                            "Hamarino ity $typeWord ity"
                         } else {
-                            "Hanova ny Vola miala (J) sy kajy"
+                            "Hanova ny vola miala sy kajy"
                         }
                     )
                 }
@@ -726,7 +726,7 @@ fun TransactionDetailSheet(
                 ) {
                     Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Hanova K, J, sy Bonus (I)")
+                    Text("Hanova sarany sy bonus")
                 }
             }
 
@@ -739,28 +739,22 @@ fun TransactionDetailSheet(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    DetailRow("Vola (H)", Formatters.formatAr(transaction.amountH))
-                    DetailRow("Bonus / Tambajotra (I)", Formatters.formatAr(transaction.bonusI))
-                    DetailRow("Vola miala (J)", Formatters.formatAr(transaction.fraisJ))
-                    DetailRow("Mandefa sy maka (K)", Formatters.formatAr(transaction.mandefaSyMakaK))
-                    DetailRow("Vidiny maka (L)", Formatters.formatAr(transaction.vidinyMakaL))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    val formulaText = when (transaction.type) {
-                        TransactionType.DEPOT,
-                        TransactionType.TRANSFERT_MIVOAKA -> if (transaction.fraisJ > 0L) {
-                            "K (${Formatters.formatNumber(transaction.mandefaSyMakaK)}) - L (${Formatters.formatNumber(transaction.vidinyMakaL)}) - J (${Formatters.formatNumber(transaction.fraisJ)}) + I (${Formatters.formatNumber(transaction.bonusI)})"
-                        } else {
-                            "Tsisy J (0) → Bonus (I) = ${Formatters.formatNumber(transaction.bonusI)}"
-                        }
-                        TransactionType.RETRAIT ->
-                            "Bonus (I) = ${Formatters.formatNumber(transaction.bonusI)}"
-                        TransactionType.FACTURE ->
-                            "K (${Formatters.formatNumber(transaction.mandefaSyMakaK)}) - J (${Formatters.formatNumber(transaction.fraisJ)}) + I (${Formatters.formatNumber(transaction.bonusI)})"
-                        TransactionType.FAHANA,
-                        TransactionType.TRANSFERT_MIDITRA ->
-                            "I (${Formatters.formatNumber(transaction.bonusI)}) - J (${Formatters.formatNumber(transaction.fraisJ)})"
+                    DetailRow("Vola", Formatters.formatAr(transaction.amountH))
+                    DetailRow("Bonus / Tambajotra", Formatters.formatAr(transaction.bonusI))
+                    if (transaction.fraisJ > 0L) {
+                        DetailRow("Vola miala", Formatters.formatAr(transaction.fraisJ))
                     }
-                    DetailRow("Kajy Tombony (M)", "$formulaText = ${Formatters.formatAr(transaction.tombonyM)}", highlight = true)
+                    if (transaction.mandefaSyMakaK > 0L) {
+                        DetailRow(
+                            if (transaction.type == TransactionType.FACTURE) "Sarany alaina" else "Mandefa sy maka",
+                            Formatters.formatAr(transaction.mandefaSyMakaK)
+                        )
+                    }
+                    if (transaction.vidinyMakaL > 0L) {
+                        DetailRow("Vidiny maka", Formatters.formatAr(transaction.vidinyMakaL))
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    DetailRow("Tombony", Formatters.formatAr(transaction.tombonyM), highlight = true)
                     DetailRow("Ambimbola (Solde)", Formatters.formatAr(transaction.solde))
                 }
             }

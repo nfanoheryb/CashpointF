@@ -20,8 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
@@ -416,7 +416,7 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    text = "Sokajy miisa ${uiState.feeBrackets.size} (Vola H → K sy L)",
+                                    text = "Sokajy sarany miisa ${uiState.feeBrackets.size}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -502,31 +502,31 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Vola H (Ar)",
+                                text = "Vola (Ar)",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.weight(1.6f)
                             )
                             Text(
-                                text = "K",
+                                text = "Mandefa",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.weight(0.8f)
                             )
                             Text(
-                                text = "L",
+                                text = "Maka",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.weight(0.8f)
                             )
-                            Spacer(Modifier.width(88.dp))
+                            Spacer(Modifier.width(96.dp))
                         }
                     }
                 }
@@ -633,7 +633,7 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    text = "Sokajy miisa ${uiState.factureBrackets.size} (Tombony M = K - J + I)",
+                                    text = "Sokajy Faktiora miisa ${uiState.factureBrackets.size}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -703,7 +703,7 @@ fun SettingsScreen(
                                     .weight(1f)
                                     .testTag("set_facture_j_zero_button")
                             ) {
-                                Text("J = 0 Ar rehetra", maxLines = 1)
+                                Text("Miala: 0 Ar", maxLines = 1)
                             }
                             OutlinedButton(
                                 onClick = { onSetAllFactureFraisJ(500L) },
@@ -711,7 +711,7 @@ fun SettingsScreen(
                                     .weight(1f)
                                     .testTag("set_facture_j_500_button")
                             ) {
-                                Text("J = 500 Ar rehetra", maxLines = 1)
+                                Text("Miala: 500 Ar", maxLines = 1)
                             }
                         }
 
@@ -725,7 +725,7 @@ fun SettingsScreen(
                                     .weight(1f)
                                     .testTag("set_facture_k_600_button")
                             ) {
-                                Text("K = 600 Ar rehetra", maxLines = 1)
+                                Text("Sarany: 600 Ar", maxLines = 1)
                             }
                             OutlinedButton(
                                 onClick = { onSetAllFactureSaranyK(0L) },
@@ -733,7 +733,7 @@ fun SettingsScreen(
                                     .weight(1f)
                                     .testTag("set_facture_k_zero_button")
                             ) {
-                                Text("K = 0 Ar rehetra", maxLines = 1)
+                                Text("Sarany: 0 Ar", maxLines = 1)
                             }
                         }
 
@@ -763,38 +763,38 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Vola H (Ar)",
+                                text = "Vola (Ar)",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.weight(1.4f)
                             )
                             Text(
-                                text = "I",
+                                text = "Bonus",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.weight(0.55f)
                             )
                             Text(
-                                text = "J",
+                                text = "Miala",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.weight(0.55f)
                             )
                             Text(
-                                text = "K",
+                                text = "Sarany",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.weight(0.55f)
                             )
-                            Spacer(Modifier.width(84.dp))
+                            Spacer(Modifier.width(96.dp))
                         }
                     }
                 }
@@ -923,7 +923,7 @@ fun SettingsScreen(
                                     .weight(1.3f)
                                     .testTag("settings_whatsapp_button")
                             ) {
-                                Icon(Icons.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("WhatsApp", maxLines = 1)
                             }
@@ -1018,7 +1018,7 @@ fun SettingsScreen(
             onDismissRequest = { showResetFactureConfirm = false },
             title = { Text("Hamerina ny tabilao Faktiora?") },
             text = {
-                Text("Ho averina amin'ny sokajy 11 fototra ny tabilao Faktiora (K = 600 Ar, J = 500 Ar).")
+                Text("Ho averina amin'ny sokajy 11 fototra ny tabilao Faktiora (Sarany 600 Ar, Vola miala 500 Ar).")
             },
             confirmButton = {
                 Button(onClick = {
@@ -1079,7 +1079,7 @@ private fun EditFactureBracketDialog(
                     OutlinedTextField(
                         value = iText,
                         onValueChange = { iText = it.filter(Char::isDigit); errorMsg = null },
-                        label = { Text("Bonus (I)") },
+                        label = { Text("Bonus") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -1087,7 +1087,7 @@ private fun EditFactureBracketDialog(
                     OutlinedTextField(
                         value = jText,
                         onValueChange = { jText = it.filter(Char::isDigit); errorMsg = null },
-                        label = { Text("Vola miala (J)") },
+                        label = { Text("Vola miala") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -1096,7 +1096,7 @@ private fun EditFactureBracketDialog(
                 OutlinedTextField(
                     value = kText,
                     onValueChange = { kText = it.filter(Char::isDigit); errorMsg = null },
-                    label = { Text("Sarany / Mandefa (K)") },
+                    label = { Text("Sarany alaina") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier
@@ -1192,7 +1192,7 @@ private fun EditFeeBracketDialog(
                     OutlinedTextField(
                         value = kText,
                         onValueChange = { kText = it.filter(Char::isDigit); errorMsg = null },
-                        label = { Text("Mandefa/maka (K)") },
+                        label = { Text("Mandefa/maka") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier
@@ -1202,7 +1202,7 @@ private fun EditFeeBracketDialog(
                     OutlinedTextField(
                         value = lText,
                         onValueChange = { lText = it.filter(Char::isDigit); errorMsg = null },
-                        label = { Text("Vidiny maka (L)") },
+                        label = { Text("Vidiny maka") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier

@@ -244,7 +244,7 @@ private fun ProfitTrendChartCard(
             ) {
                 Column {
                     Text(
-                        text = "Fivoaran'ny Tombony (M)",
+                        text = "Fivoaran'ny Tombony",
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(

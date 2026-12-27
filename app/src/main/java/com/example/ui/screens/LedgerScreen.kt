@@ -473,7 +473,7 @@ fun LedgerScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Vola H",
+                            text = "Vola",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -492,7 +492,7 @@ fun LedgerScreen(
                         modifier = Modifier.weight(0.75f)
                     ) {
                         Text(
-                            text = "I / J",
+                            text = "Bonus / Miala",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -510,7 +510,7 @@ fun LedgerScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            text = "Tombony (M)",
+                            text = "Tombony",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -669,12 +669,12 @@ private fun ExcelLedgerTable(
                 ExcelHeaderCell("Laharana", 110.dp)
                 ExcelHeaderCell("Daty", 84.dp)
                 ExcelHeaderCell("Ora", 64.dp)
-                ExcelHeaderCell("Vola (H)", 106.dp, TextAlign.End)
-                ExcelHeaderCell("Bonus (I)", 94.dp, TextAlign.End)
-                ExcelHeaderCell("Vola miala (J)", 110.dp, TextAlign.End)
-                ExcelHeaderCell("Mandefa/Maka (K)", 126.dp, TextAlign.End)
-                ExcelHeaderCell("Vidiny Maka (L)", 120.dp, TextAlign.End)
-                ExcelHeaderCell("Tombony (M)", 114.dp, TextAlign.End)
+                ExcelHeaderCell("Vola", 106.dp, TextAlign.End)
+                ExcelHeaderCell("Bonus", 94.dp, TextAlign.End)
+                ExcelHeaderCell("Vola miala", 110.dp, TextAlign.End)
+                ExcelHeaderCell("Sarany", 112.dp, TextAlign.End)
+                ExcelHeaderCell("Vidiny maka", 120.dp, TextAlign.End)
+                ExcelHeaderCell("Tombony", 114.dp, TextAlign.End)
                 ExcelHeaderCell("Fanamarinana", 118.dp)
             }
             HorizontalDivider(color = borderColor)
@@ -724,7 +724,7 @@ private fun ExcelLedgerTable(
                         ExcelMonoCell(Formatters.formatNumber(tx.amountH), 106.dp, TextAlign.End, bold = true)
                         ExcelMonoCell(Formatters.formatNumber(tx.bonusI), 94.dp, TextAlign.End)
                         ExcelMonoCell(Formatters.formatNumber(tx.fraisJ), 110.dp, TextAlign.End)
-                        ExcelMonoCell(Formatters.formatNumber(tx.mandefaSyMakaK), 126.dp, TextAlign.End)
+                        ExcelMonoCell(Formatters.formatNumber(tx.mandefaSyMakaK), 112.dp, TextAlign.End)
                         ExcelMonoCell(Formatters.formatNumber(tx.vidinyMakaL), 120.dp, TextAlign.End)
                         ExcelMonoCell(
                             text = Formatters.formatNumber(tx.tombonyM),
@@ -735,7 +735,7 @@ private fun ExcelLedgerTable(
                         )
                         if (tx.needsValidation) {
                             Text(
-                                text = "Hamarino (J)",
+                                text = "Hamarino",
                                 modifier = Modifier
                                     .width(118.dp)
                                     .clickable { onRequestValidate(tx) }
@@ -771,7 +771,7 @@ private fun ExcelLedgerTable(
                 ExcelMonoCell(Formatters.formatNumber(totalH), 106.dp, TextAlign.End, bold = true)
                 ExcelMonoCell(Formatters.formatNumber(totalI), 94.dp, TextAlign.End, bold = true)
                 ExcelMonoCell(Formatters.formatNumber(totalJ), 110.dp, TextAlign.End, bold = true)
-                ExcelMonoCell(Formatters.formatNumber(totalK), 126.dp, TextAlign.End, bold = true)
+                ExcelMonoCell(Formatters.formatNumber(totalK), 112.dp, TextAlign.End, bold = true)
                 ExcelMonoCell(Formatters.formatNumber(totalL), 120.dp, TextAlign.End, bold = true)
                 ExcelMonoCell(
                     text = Formatters.formatNumber(totalM),
@@ -937,9 +937,9 @@ private fun LedgerCardsList(
 
                     if (tx.needsValidation) {
                         val validateLabel = if (tx.type == TransactionType.TRANSFERT_MIVOAKA) {
-                            "Hamarino Afindra (Vola miala J)"
+                            "Hamarino ity Afindra ity"
                         } else {
-                            "Hamarino Dépôt (Vola miala J)"
+                            "Hamarino ity Dépôt ity"
                         }
                         FilledTonalButton(
                             onClick = { onRequestValidate(tx) },
@@ -958,17 +958,29 @@ private fun LedgerCardsList(
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            CardMiniChip("I:${Formatters.formatNumber(tx.bonusI)}")
-                            CardMiniChip("J:${Formatters.formatNumber(tx.fraisJ)}")
-                            CardMiniChip("K:${Formatters.formatNumber(tx.mandefaSyMakaK)}")
-                            CardMiniChip("L:${Formatters.formatNumber(tx.vidinyMakaL)}")
-                            CardMiniChip("Solde:${Formatters.formatNumber(tx.solde)}")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                CardMiniChip("Bonus: ${Formatters.formatNumber(tx.bonusI)}")
+                                CardMiniChip("Miala: ${Formatters.formatNumber(tx.fraisJ)}")
+                                CardMiniChip("Solde: ${Formatters.formatNumber(tx.solde)}")
+                            }
+                            if (tx.mandefaSyMakaK != 0L || tx.vidinyMakaL != 0L) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    CardMiniChip("Sarany: ${Formatters.formatNumber(tx.mandefaSyMakaK)}")
+                                    CardMiniChip("Vidiny maka: ${Formatters.formatNumber(tx.vidinyMakaL)}")
+                                }
+                            }
                         }
                     }
                 }

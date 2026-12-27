@@ -430,4 +430,96 @@ class MvolaSmsParserAndProfitTest {
         assertTrue(sheet2.contains("Orange Money"))
         assertTrue(sheet2.contains("Faktiora"))
     }
+
+    @Test
+    fun `parse all 5 mvola sms from screenshot in batch and single-line forms`() {
+        val newlineBatch = """
+            50 000 Ar recu de Andriniaina 0382281392 le 04/08/26 a 17:28. Bonus:500 Ar. Solde: 3 047 682 Ar. Ref: 4879212835.
+            Vous avez credite Tsiory A (0386364757) de 3 150 Ar le 04/08/26 a 15:18. Bonus: 67 Ar. Solde : 3 720 274 Ar. Frais: 70 Ar. Ref: 4871053999
+            Vous avez credite Estelle (0383456967) de 40 000 Ar le 21/12/26 a 16:21. Bonus:292 Ar. Solde : 1 0186 Ar. Ref: 13078047248
+            2 000 Ar recu de RAZAFINARIVO 0349541634 le 21/12/26 a 15:44. Raison: 2. Solde: 1 120 358 Ar. Ref 13075196775
+            2 000 Ar envoye a TSIORY 0387661205 le 21/12/26 a 15:44. Frais: 25 Ar. Raison: 2. Solde: 656 480 Ar. Ref: 13075196775
+        """.trimIndent()
+
+        val parsed = MvolaSmsParser.parseBatch(newlineBatch)
+        assertEquals(5, parsed.size)
+
+        // Row 143: Retrait
+        assertEquals(TransactionType.RETRAIT, parsed[0].type)
+        assertEquals(50_000L, parsed[0].amountH)
+        assertEquals(500L, parsed[0].bonusI)
+        assertEquals(3_047_682L, parsed[0].solde)
+        assertEquals("4879212835", parsed[0].refId)
+
+        // Row 144: Depot with frais
+        assertEquals(TransactionType.DEPOT, parsed[1].type)
+        assertEquals(3_150L, parsed[1].amountH)
+        assertEquals(67L, parsed[1].bonusI)
+        assertEquals(70L, parsed[1].fraisJ)
+        assertEquals(3_720_274L, parsed[1].solde)
+
+        // Row 145: Depot with Bonus:292 (no space) and Solde : 1 0186
+        assertEquals(TransactionType.DEPOT, parsed[2].type)
+        assertEquals(40_000L, parsed[2].amountH)
+        assertEquals(292L, parsed[2].bonusI)
+        assertEquals(0L, parsed[2].fraisJ)
+        assertEquals(10_186L, parsed[2].solde)
+        assertEquals("13078047248", parsed[2].refId)
+
+        // Row 146: Transfert Miditra with Ref (no colon)
+        assertEquals(TransactionType.TRANSFERT_MIDITRA, parsed[3].type)
+        assertEquals(2_000L, parsed[3].amountH)
+        assertEquals(1_120_358L, parsed[3].solde)
+        assertEquals("13075196775", parsed[3].refId)
+
+        // Row 147: Transfert Mivoaka
+        assertEquals(TransactionType.TRANSFERT_MIVOAKA, parsed[4].type)
+        assertEquals(2_000L, parsed[4].amountH)
+        assertEquals(25L, parsed[4].fraisJ)
+        assertEquals(656_480L, parsed[4].solde)
+
+        // Single-line form separated only by spaces after Ref
+        val singleLine = newlineBatch.lines().joinToString(" ")
+        val singleLineParsed = MvolaSmsParser.parseBatch(singleLine)
+        assertEquals(5, singleLineParsed.size)
+    }
+
+    @Test
+    fun `parse extended orange money and airtel money sms variations`() {
+        val orangeRetraitNoDot = "Retrait de +261328183457 reussi Montant: Ar 50000. Commission: 500 Ar. Nouveau Solde 250000 Ar. TID: CO261227.0910.A11111."
+        val r1 = MvolaSmsParser.parseSingle(orangeRetraitNoDot)!!
+        assertEquals(OperatorType.ORANGE_MONEY, r1.operator)
+        assertEquals(TransactionType.RETRAIT, r1.type)
+        assertEquals("0328183457", r1.phoneNumber)
+        assertEquals(50_000L, r1.amountH)
+        assertEquals("CO261227.0910.A11111", r1.refId)
+
+        val orangeFahanaShort = "Achat de credit Orange Money de 1000 Ar reussi. Nouveau Solde: 10000 Ar. Trans Id: RC261227.0915.B22222."
+        val r2 = MvolaSmsParser.parseSingle(orangeFahanaShort)!!
+        assertEquals(OperatorType.ORANGE_MONEY, r2.operator)
+        assertEquals(TransactionType.FAHANA, r2.type)
+        assertEquals(1_000L, r2.amountH)
+
+        val orangeInAlt = "Vous avez recu un transfert de Ar 15000 de RAKOTO +261327759018. Solde: 100000 Ar. Txn ID: PP261227.0920.C33333."
+        val r3 = MvolaSmsParser.parseSingle(orangeInAlt)!!
+        assertEquals(OperatorType.ORANGE_MONEY, r3.operator)
+        assertEquals(TransactionType.TRANSFERT_MIDITRA, r3.type)
+        assertEquals("0327759018", r3.phoneNumber)
+        assertEquals(15_000L, r3.amountH)
+
+        val airtelDepotNoName = "Depot de Ar 20000 pour (*32910698). Commission 200 Ar. Solde Ar 500000 ID. CI261227.0925.D44444"
+        val r4 = MvolaSmsParser.parseSingle(airtelDepotNoName)!!
+        assertEquals(OperatorType.AIRTEL_MONEY, r4.operator)
+        assertEquals(TransactionType.DEPOT, r4.type)
+        assertEquals("0332910698", r4.phoneNumber)
+        assertEquals(20_000L, r4.amountH)
+        assertEquals("CI261227.0925.D44444", r4.refId)
+
+        val airtelInWithName = "Vous avez recu Ar 12000 de JEAN 331630850. Solde Ar 400000. ID: PP261227.0930.E55555"
+        val r5 = MvolaSmsParser.parseSingle(airtelInWithName)!!
+        assertEquals(OperatorType.AIRTEL_MONEY, r5.operator)
+        assertEquals(TransactionType.TRANSFERT_MIDITRA, r5.type)
+        assertEquals("0331630850", r5.phoneNumber)
+        assertEquals(12_000L, r5.amountH)
+    }
 }

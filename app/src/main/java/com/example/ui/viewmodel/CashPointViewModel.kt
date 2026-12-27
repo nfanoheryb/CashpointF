@@ -431,7 +431,7 @@ class CashPointViewModel(
             repository.updateFactureTransaction(tx, bonusI, fraisJ, saranyK)
             val profit = saranyK.coerceAtLeast(0L) - fraisJ.coerceAtLeast(0L) + bonusI.coerceAtLeast(0L)
             filterState.update {
-                it.copy(statusMessage = "Voahova ny kajy Faktiora (${tx.refId}): M = ${Formatters.formatAr(profit)}.")
+                it.copy(statusMessage = "Voahova ny kajy Faktiora (${tx.refId}): Tombony ${Formatters.formatAr(profit)}.")
             }
         }
     }
@@ -581,7 +581,7 @@ class CashPointViewModel(
             val updatedCount = repository.recalculateAllFactureProfits()
             val suffix = if (updatedCount > 0) " ($updatedCount Faktiora nohavaozina kajy)" else ""
             filterState.update {
-                it.copy(statusMessage = "Ovaina ho J = ${Formatters.formatAr(safeJ)} ny tabilao Faktiora$suffix.")
+                it.copy(statusMessage = "Ovaina ho ${Formatters.formatAr(safeJ)} ny vola miala rehetra$suffix.")
             }
         }
     }
@@ -593,7 +593,7 @@ class CashPointViewModel(
             val updatedCount = repository.recalculateAllFactureProfits()
             val suffix = if (updatedCount > 0) " ($updatedCount Faktiora nohavaozina kajy)" else ""
             filterState.update {
-                it.copy(statusMessage = "Ovaina ho K = ${Formatters.formatAr(safeK)} ny tabilao Faktiora$suffix.")
+                it.copy(statusMessage = "Ovaina ho ${Formatters.formatAr(safeK)} ny sarany rehetra$suffix.")
             }
         }
     }

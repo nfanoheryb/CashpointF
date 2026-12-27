@@ -458,7 +458,7 @@ private fun PendingValidationBanner(
                         color = Color(0xFF4A2500)
                     )
                     Text(
-                        text = "Hamarino tsirairay raha nisy vola miala (J) na tsia alohan'ny firavana.",
+                        text = "Hamarino tsirairay raha nisy vola miala na tsia alohan'ny firavana.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF6A3800)
                     )
@@ -614,7 +614,7 @@ private fun HeroProfitCard(metrics: DashboardMetrics) {
                             shape = RoundedCornerShape(50)
                         ) {
                             Text(
-                                text = "TOMBONY (M) • ${metrics.transactionCount} isa",
+                                text = "TOMBONY • ${metrics.transactionCount} isa",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = SovereignGold,
@@ -661,11 +661,11 @@ private fun HeroProfitCard(metrics: DashboardMetrics) {
                         value = metrics.latestSolde?.let { Formatters.formatAr(it) } ?: "—"
                     )
                     HeroSubMetric(
-                        label = "Bonus (I)",
+                        label = "Bonus",
                         value = Formatters.formatAr(metrics.totalBonus)
                     )
                     HeroSubMetric(
-                        label = "Vola miala (J)",
+                        label = "Vola miala",
                         value = Formatters.formatAr(metrics.totalFrais)
                     )
                 }

@@ -24,6 +24,10 @@ class MvolaSmsReceiver : BroadcastReceiver() {
         if (smsMessages.isEmpty()) return
 
         // Group multipart PDUs by sender + timestamp window so consecutive SMS aren't glued into one line
+        val trailingRefRegex = Regex(
+            """(?:(?:Ref|ID|Trans(?:action)?\s*Id|Txn\s*Id|TID)\s*[:.]?\s*[A-Za-z0-9._-]+|Orange\s+Money\s+vous\s+remercie|Airtel\s+Money\s+vous\s+remercie)\.?\s*$""",
+            RegexOption.IGNORE_CASE
+        )
         val grouped = linkedMapOf<String, Pair<StringBuilder, Long>>()
         for (sms in smsMessages) {
             val sender = sms.displayOriginatingAddress ?: sms.originatingAddress ?: "unknown"
@@ -31,6 +35,9 @@ class MvolaSmsReceiver : BroadcastReceiver() {
             val timestamp = sms.timestampMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
             val key = "$sender@${timestamp / 2_000L}"
             val entry = grouped.getOrPut(key) { StringBuilder() to timestamp }
+            if (entry.first.isNotEmpty() && trailingRefRegex.containsMatchIn(entry.first)) {
+                entry.first.append('\n')
+            }
             entry.first.append(body)
         }
 
