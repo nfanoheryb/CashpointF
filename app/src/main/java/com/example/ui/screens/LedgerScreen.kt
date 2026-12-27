@@ -637,12 +637,13 @@ private fun ExcelLedgerTable(
     val horizontalScroll = rememberScrollState()
     val borderColor = MaterialTheme.colorScheme.outlineVariant
 
-    val totalH = transactions.sumOf { it.amountH }
-    val totalI = transactions.sumOf { it.bonusI }
-    val totalJ = transactions.sumOf { it.fraisJ }
-    val totalK = transactions.sumOf { it.mandefaSyMakaK }
-    val totalL = transactions.sumOf { it.vidinyMakaL }
-    val totalM = transactions.sumOf { it.tombonyM }
+    val tableWidth = 1630.dp
+    val totalH = remember(transactions) { transactions.sumOf { it.amountH } }
+    val totalI = remember(transactions) { transactions.sumOf { it.bonusI } }
+    val totalJ = remember(transactions) { transactions.sumOf { it.fraisJ } }
+    val totalK = remember(transactions) { transactions.sumOf { it.mandefaSyMakaK } }
+    val totalL = remember(transactions) { transactions.sumOf { it.vidinyMakaL } }
+    val totalM = remember(transactions) { transactions.sumOf { it.tombonyM } }
 
     Column(
         modifier = modifier
@@ -677,7 +678,7 @@ private fun ExcelLedgerTable(
                 ExcelHeaderCell("Tombony", 114.dp, TextAlign.End)
                 ExcelHeaderCell("Fanamarinana", 118.dp)
             }
-            HorizontalDivider(color = borderColor)
+            HorizontalDivider(modifier = Modifier.width(tableWidth), color = borderColor)
 
             LazyColumn(
                 modifier = Modifier.weight(1f)
@@ -756,11 +757,11 @@ private fun ExcelLedgerTable(
                             )
                         }
                     }
-                    HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
+                    HorizontalDivider(modifier = Modifier.width(tableWidth), color = borderColor.copy(alpha = 0.5f))
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.primary)
+            HorizontalDivider(modifier = Modifier.width(tableWidth), color = MaterialTheme.colorScheme.primary)
             Row(
                 modifier = Modifier
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)

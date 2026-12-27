@@ -111,6 +111,7 @@ fun CashPointApp(
 
     var currentTab by remember { mutableStateOf(AppTab.DASHBOARD) }
     var showPasteDialog by remember { mutableStateOf(false) }
+    var showSmsDiagnosticDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
     var selectedTransaction by remember { mutableStateOf<MvolaTransactionEntity?>(null) }
     var validatingTransaction by remember { mutableStateOf<MvolaTransactionEntity?>(null) }
@@ -337,7 +338,7 @@ fun CashPointApp(
                 debounceJob?.cancel()
                 debounceJob = scope.launch {
                     if (waitMs > 0L) delay(waitMs)
-                    val recent = SmsInboxImporter.readInboxMessages(context, limit = 40)
+                    val recent = SmsInboxImporter.readInboxMessages(context, limit = 80)
                     viewModel.syncRecentInboxSilently(recent)
                 }
             }
@@ -665,6 +666,7 @@ fun CashPointApp(
                         onResetPeriod = viewModel::resetPeriodToCurrent,
                         onOpenPasteDialog = { showPasteDialog = true },
                         onImportInboxSms = triggerImportInboxSms,
+                        onOpenSmsDiagnostic = { showSmsDiagnosticDialog = true },
                         onOpenExportDialog = { showExportDialog = true },
                         onOpenLedger = { currentTab = AppTab.LEDGER },
                         onOpenAnalytics = { currentTab = AppTab.ANALYTICS },
@@ -717,6 +719,7 @@ fun CashPointApp(
                         hasSmsPermissions = hasSmsPermissions,
                         onRequestSmsPermissions = triggerRequestSmsPermissions,
                         onImportInboxSms = triggerImportInboxSms,
+                        onOpenSmsDiagnostic = { showSmsDiagnosticDialog = true },
                         onSaveBackup = triggerSaveBackup,
                         onShareBackup = { triggerShareBackup() },
                         onRestoreBackup = triggerRestoreBackup,
@@ -814,6 +817,18 @@ fun CashPointApp(
                 showPasteDialog = false
                 viewModel.ingestPastedSms(rawText)
             }
+        )
+    }
+
+    if (showSmsDiagnosticDialog) {
+        SmsDiagnosticDialog(
+            hasReadSmsPermission = hasReadSmsPermission,
+            allStoredCount = uiState.allTransactionsCount,
+            latestStoredDateText = uiState.latestTransactionDateText,
+            onRequestPermissions = triggerRequestSmsPermissions,
+            onImportAllSms = triggerImportInboxSms,
+            onCopiedMessage = viewModel::postStatusMessage,
+            onDismiss = { showSmsDiagnosticDialog = false }
         )
     }
 

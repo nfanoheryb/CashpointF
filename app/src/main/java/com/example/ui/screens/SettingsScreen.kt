@@ -79,6 +79,7 @@ fun SettingsScreen(
     hasSmsPermissions: Boolean,
     onRequestSmsPermissions: () -> Unit,
     onImportInboxSms: () -> Unit,
+    onOpenSmsDiagnostic: () -> Unit = {},
     onSaveBackup: () -> Unit,
     onShareBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
@@ -276,7 +277,17 @@ fun SettingsScreen(
                             ) {
                                 Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Haka SMS taloha")
+                                Text("Haka SMS", maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = onOpenSmsDiagnostic,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_diagnose_sms_button")
+                            ) {
+                                Icon(Icons.Filled.Sms, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Hijery SMS", maxLines = 1)
                             }
                         }
                     }

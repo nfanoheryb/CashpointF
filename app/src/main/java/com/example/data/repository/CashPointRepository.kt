@@ -11,9 +11,12 @@ import com.example.data.local.TransactionType
 import com.example.data.parser.MvolaSmsParser
 import com.example.data.parser.ParsedSms
 import com.example.data.parser.ProfitCalculator
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class ImportSummary(
     val parsedCount: Int,
@@ -28,7 +31,10 @@ data class RestoreSummary(
     val restoredBrackets: Int
 )
 
-class CashPointRepository(private val dao: MvolaDao) {
+class CashPointRepository(
+    private val dao: MvolaDao,
+    private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default
+) {
 
     private val bracketsSeedMutex = Mutex()
 
@@ -70,7 +76,9 @@ class CashPointRepository(private val dao: MvolaDao) {
         fallbackTimestampMillis: Long = System.currentTimeMillis()
     ): Boolean {
         ensureDefaultFeeBrackets()
-        val parsed = MvolaSmsParser.parseSingle(rawSms, fallbackTimestampMillis) ?: return false
+        val parsed = withContext(parseDispatcher) {
+            MvolaSmsParser.parseSingle(rawSms, fallbackTimestampMillis)
+        } ?: return false
         val brackets = dao.getFeeBracketsOnce()
         val factureTable = dao.getFactureBracketsOnce()
         val entity = ProfitCalculator.calculate(parsed, brackets, factureTable)
@@ -82,14 +90,18 @@ class CashPointRepository(private val dao: MvolaDao) {
         fallbackTimestampMillis: Long = System.currentTimeMillis()
     ): ImportSummary {
         ensureDefaultFeeBrackets()
-        val parsedList = MvolaSmsParser.parseBatch(rawText, fallbackTimestampMillis)
+        val parsedList = withContext(parseDispatcher) {
+            MvolaSmsParser.parseBatch(rawText, fallbackTimestampMillis)
+        }
         return insertParsedList(parsedList)
     }
 
     suspend fun ingestSmsMessages(messages: List<Pair<String, Long>>): ImportSummary {
         ensureDefaultFeeBrackets()
-        val parsedList = messages.flatMap { (body, timestamp) ->
-            MvolaSmsParser.parseBatch(body, timestamp)
+        val parsedList = withContext(parseDispatcher) {
+            messages.flatMap { (body, timestamp) ->
+                MvolaSmsParser.parseBatch(body, timestamp)
+            }
         }
         return insertParsedList(parsedList)
     }

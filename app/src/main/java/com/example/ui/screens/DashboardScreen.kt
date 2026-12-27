@@ -107,6 +107,7 @@ fun DashboardScreen(
     onResetPeriod: () -> Unit,
     onOpenPasteDialog: () -> Unit,
     onImportInboxSms: () -> Unit,
+    onOpenSmsDiagnostic: () -> Unit = {},
     onOpenExportDialog: () -> Unit,
     onOpenLedger: () -> Unit,
     onOpenAnalytics: () -> Unit = {},
@@ -240,8 +241,13 @@ fun DashboardScreen(
             if (uiState.periodTransactions.isEmpty()) {
                 item {
                     EmptyPeriodCard(
+                        allTransactionsCount = uiState.allTransactionsCount,
+                        latestTransactionDateText = uiState.latestTransactionDateText,
+                        periodLabel = uiState.metrics.periodLabel,
+                        onOpenLedger = onOpenLedger,
                         onOpenPasteDialog = onOpenPasteDialog,
-                        onImportInboxSms = onImportInboxSms
+                        onImportInboxSms = onImportInboxSms,
+                        onOpenSmsDiagnostic = onOpenSmsDiagnostic
                     )
                 }
             } else {
@@ -1166,25 +1172,25 @@ private fun QuickActionButtonsRow(
             modifier = Modifier
                 .weight(1f)
                 .testTag("dashboard_paste_sms_button"),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
         ) {
-            Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Coller SMS", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Coller", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
         FilledTonalButton(
             onClick = onImportInboxSms,
             enabled = !isImporting,
             modifier = Modifier
-                .weight(1f)
+                .weight(1.15f)
                 .testTag("dashboard_import_inbox_button"),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
         ) {
-            Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
-                text = if (isImporting) "Mamaky..." else "SMS taloha",
+                text = if (isImporting) "Mamaky..." else "Haka SMS",
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1194,11 +1200,11 @@ private fun QuickActionButtonsRow(
             onClick = onOpenExportDialog,
             enabled = canExport,
             modifier = Modifier
-                .weight(0.9f)
+                .weight(0.95f)
                 .testTag("dashboard_export_csv_button"),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
         ) {
-            Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(4.dp))
             Text("Excel", maxLines = 1)
         }
@@ -1207,9 +1213,15 @@ private fun QuickActionButtonsRow(
 
 @Composable
 private fun EmptyPeriodCard(
+    allTransactionsCount: Int,
+    latestTransactionDateText: String?,
+    periodLabel: String,
+    onOpenLedger: () -> Unit,
     onOpenPasteDialog: () -> Unit,
-    onImportInboxSms: () -> Unit
+    onImportInboxSms: () -> Unit,
+    onOpenSmsDiagnostic: () -> Unit
 ) {
+    val hasOlderTransactions = allTransactionsCount > 0
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.large,
@@ -1228,20 +1240,65 @@ private fun EmptyPeriodCard(
                 modifier = Modifier.size(34.dp)
             )
             Text(
-                text = "Tsy mbola misy SMS voatahiry amin'ity vanim-potoana ity",
+                text = if (hasOlderTransactions) {
+                    "Tsy misy SMS tamin'ny $periodLabel"
+                } else {
+                    "Tsy mbola misy SMS voatahiry amin'ity vanim-potoana ity"
+                },
                 style = MaterialTheme.typography.titleSmall
             )
             Text(
-                text = "Rehefa tonga ny SMS MVola, Orange Money, na Airtel Money dia voavakiny ho azy, na ampidiro amin'ny \"Coller SMS\".",
+                text = if (hasOlderTransactions) {
+                    val latestSuffix = latestTransactionDateText?.let { " (farany: $it)" } ?: ""
+                    "Misy SMS $allTransactionsCount efa voatahiry amin'ny daty hafa$latestSuffix. Tsindrio ny \"Tabilao\" na \"Hijery SMS\"."
+                } else {
+                    "Rehefa tonga ny SMS MVola, Orange Money, na Airtel Money dia voavakiny ho azy, na ampidiro amin'ny \"Coller\"."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilledTonalButton(onClick = onImportInboxSms) {
-                    Text("Haka SMS taloha")
-                }
-                OutlinedButton(onClick = onOpenPasteDialog) {
-                    Text("Coller SMS")
+            val compactPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (hasOlderTransactions) {
+                    FilledTonalButton(
+                        onClick = onOpenLedger,
+                        contentPadding = compactPadding
+                    ) {
+                        Text("Tabilao", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = onImportInboxSms,
+                        contentPadding = compactPadding
+                    ) {
+                        Text("Haka SMS", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenSmsDiagnostic,
+                        contentPadding = compactPadding,
+                        modifier = Modifier.testTag("empty_period_diagnose_sms_button")
+                    ) {
+                        Text("Hijery", maxLines = 1)
+                    }
+                } else {
+                    FilledTonalButton(
+                        onClick = onImportInboxSms,
+                        contentPadding = compactPadding
+                    ) {
+                        Text("Haka SMS", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenPasteDialog,
+                        contentPadding = compactPadding
+                    ) {
+                        Text("Coller", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenSmsDiagnostic,
+                        contentPadding = compactPadding,
+                        modifier = Modifier.testTag("empty_period_diagnose_sms_button")
+                    ) {
+                        Text("Hijery", maxLines = 1)
+                    }
                 }
             }
         }

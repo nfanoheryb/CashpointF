@@ -522,4 +522,31 @@ class MvolaSmsParserAndProfitTest {
         assertEquals("0331630850", r5.phoneNumber)
         assertEquals(12_000L, r5.amountH)
     }
+
+    @Test
+    fun `parseBatch keeps leading refId and avoids word-boundary collisions or future transId dates`() {
+        val leadingRefSms = "Trans ID: CI261227.1430.A99999. Depot de 25000 Ar vers le 0321234567 reussi. Nouveau Solde: 300000 Ar."
+        val leadingBatch = MvolaSmsParser.parseBatch(leadingRefSms)
+        assertEquals(1, leadingBatch.size)
+        assertEquals("CI261227.1430.A99999", leadingBatch[0].refId)
+        assertEquals(25_000L, leadingBatch[0].amountH)
+
+        val valideCollisionSms = "Transaction valide et rapide. Votre reference client OK. 50 000 Ar recu de RAKOTO 0341234567 le 27-12-26 a 14h30. Bonus: 500 Ar. Solde: 400 000 Ar. Ref: 9876543210"
+        val rValide = MvolaSmsParser.parseSingle(valideCollisionSms)!!
+        assertEquals("9876543210", rValide.refId)
+        assertEquals("27/12/26", rValide.dateText)
+        assertEquals("14:30", rValide.timeText)
+
+        // Future-looking DDMMYY ref should fall back to fallbackMillis instead of filing SMS under year 2027
+        val fallbackMs = MvolaSmsParser.parseDateTimeToMillis("27/12/26", "10:00", 0L)
+        val futureRefSms = "Vous avez recu Ar 15000 du 331630850. Solde Ar 400000. ID: PP271226.1000.E11111"
+        val rFuture = MvolaSmsParser.parseSingle(futureRefSms, fallbackMs)!!
+        assertEquals(fallbackMs, rFuture.timestampMillis)
+        assertEquals("27/12/26", rFuture.dateText)
+
+        // Trailing .Orange suffix should be trimmed cleanly
+        val orangeSuffixSms = "Votre achat de credit Orange de 500Ar est reussi. Nouveau Solde 34958Ar. TransId RC261204.0941.D53489.Orange Money vous remercie."
+        val rSuffix = MvolaSmsParser.parseSingle(orangeSuffixSms)!!
+        assertEquals("RC261204.0941.D53489", rSuffix.refId)
+    }
 }

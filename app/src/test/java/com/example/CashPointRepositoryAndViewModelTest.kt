@@ -149,7 +149,7 @@ class CashPointRepositoryAndViewModelTest {
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         dao = FakeMvolaDao()
-        repository = CashPointRepository(dao)
+        repository = CashPointRepository(dao, parseDispatcher = testDispatcher)
     }
 
     @After

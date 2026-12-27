@@ -28,27 +28,27 @@ object MvolaSmsParser {
 
     // --- MVola Patterns ---
     private val mvolaDepotRegex = Regex(
-        """Vous\s+avez\s+cr[eé]dit[eé]\s+(.+?)\s*\((\d{8,13})\)\s+de\s+([\d \u00A0\u202F]+?)\s*Ar\s+le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
+        """Vous\s+avez\s+cr[eé]dit[eé]\s+(.+?)\s*\(?(\+?\d{8,13})\)?\s+de\s+([\d \u00A0\u202F.,]+?)\s*Ar\s+le\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+[aà]\s+(\d{1,2}[:hH]\d{2})""",
         RegexOption.IGNORE_CASE
     )
 
     private val mvolaRecuRegex = Regex(
-        """([\d \u00A0\u202F]+?)\s*Ar\s+re[cç]u\s+de\s+(?:(.+?)\s+)?\(?(\d{8,13})\)?\s+le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
+        """([\d \u00A0\u202F.,]+?)\s*Ar\s+re[cç]u\s+de\s+(?:(.+?)\s+)?\(?(\+?\d{8,13})\)?\s+le\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+[aà]\s+(\d{1,2}[:hH]\d{2})""",
         RegexOption.IGNORE_CASE
     )
 
     private val mvolaTransfertEnvoiRegex = Regex(
-        """([\d \u00A0\u202F]+?)\s*Ar\s+envoy[eé]\s+[aà]\s+(?:(.+?)\s+)?\(?(\+?\d{8,13})\)?\s+le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
+        """([\d \u00A0\u202F.,]+?)\s*Ar\s+envoy[eé]\s+[aà]\s+(?:(.+?)\s+)?\(?(\+?\d{8,13})\)?\s+le\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+[aà]\s+(\d{1,2}[:hH]\d{2})""",
         RegexOption.IGNORE_CASE
     )
 
     private val mvolaFactureRegex = Regex(
-        """([\d \u00A0\u202F]+?)\s*Ar\s+envoy[eé]\s+[aà]\s+(.+?)\s+le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
+        """([\d \u00A0\u202F.,]+?)\s*Ar\s+envoy[eé]\s+[aà]\s+(.+?)\s+le\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+[aà]\s+(\d{1,2}[:hH]\d{2})""",
         RegexOption.IGNORE_CASE
     )
 
     private val mvolaFahanaRegex = Regex(
-        """Achat\s+de\s+cr[eé]dit\s+(.+?)\s+r[eé]ussi\s*:\s*([\d \u00A0\u202F]+?)\s*Ar\s+pour\s+\(?(\d{8,13})\)?""",
+        """Achat\s+de\s+cr[eé]dit\s+(.+?)\s+r[eé]ussi\s*:\s*([\d \u00A0\u202F.,]+?)\s*Ar\s+pour\s+\(?(\+?\d{8,13})\)?""",
         RegexOption.IGNORE_CASE
     )
 
@@ -121,7 +121,7 @@ object MvolaSmsParser {
 
     // --- Common Field Patterns ---
     private val dateTimeRegex = Regex(
-        """le\s+(\d{2}/\d{2}/\d{2,4})\s+[aà]\s+(\d{2}:\d{2})""",
+        """le\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+[aà]\s+(\d{1,2}[:hH]\d{2})""",
         RegexOption.IGNORE_CASE
     )
 
@@ -146,7 +146,12 @@ object MvolaSmsParser {
     )
 
     private val refRegex = Regex(
-        """(?:Trans(?:action)?\s*Id|Txn\s*Id|TID|Ref|ID)\s*[:.]?\s*([A-Za-z0-9._-]+)""",
+        """\b(?:ID\s+Transaction|Transaction\s+ID|Trans\s*\.?\s*Id|Txn\s*\.?\s*Id|TID|Ref(?:erence)?|ID)\b\s*[:.#=-]?\s*([A-Za-z0-9._-]+)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val trailingOperatorTagRegex = Regex(
+        """\.(?:Orange|Airtel|MVola)$""",
         RegexOption.IGNORE_CASE
     )
 
@@ -156,7 +161,7 @@ object MvolaSmsParser {
     )
 
     private val blockStartRegex = Regex(
-        """(?:^|[\r\n]+|\.\s+|(?:Ref|ID|Trans\s?Id|Txn\s?Id|TID)[:.\s]+[A-Za-z0-9._-]+\s+)\s*(?=Vous\s+avez\s+cr[eé]dit[eé]\b|Vous\s+avez\s+transf[eé]r[eé]\b|Vous\s+avez\s+re[cç]u\b|Vous\s+avez\s+effectu[eé]\s+un\s+d[eé]p[oô]t\b|(?:Votre\s+)?d[eé]p[oô]t\s+de\b|(?:Votre\s+)?transfert\s+de\b|(?:Votre\s+)?achat\s+de\s+cr[eé]dit\b|[\d \u00A0\u202F]+\s*Ar\s+(?:re[cç]u\s+de|envoy[eé]\s+[aà])\b|Achat\s+de\s+cr[eé]dit\b|Retrait\s+de\b|Paiement\s+[A-Za-z0-9_+ ]{1,30}?\s+r[eé]ussi\b|Recharge\s+de\b)""",
+        """(?:^|[\r\n]+|\.\s+|(?:Ref|ID|Trans\s?Id|Txn\s?Id|TID)[:.#=\s]+[A-Za-z0-9._-]+\s+)\s*(?=Vous\s+avez\s+cr[eé]dit[eé]\b|Vous\s+avez\s+transf[eé]r[eé]\b|Vous\s+avez\s+re[cç]u\b|Vous\s+avez\s+effectu[eé]\s+un\s+d[eé]p[oô]t\b|(?:Votre\s+)?d[eé]p[oô]t\s+de\b|(?:Votre\s+)?transfert\s+de\b|(?:Votre\s+)?achat\s+de\s+cr[eé]dit\b|[\d \u00A0\u202F.,]+\s*Ar\s+(?:re[cç]u\s+de|envoy[eé]\s+[aà])\b|Achat\s+de\s+cr[eé]dit\b|Retrait\s+de\b|Paiement\s+[A-Za-z0-9_+ ]{1,30}?\s+r[eé]ussi\b|Recharge\s+de\b)""",
         RegexOption.IGNORE_CASE
     )
 
@@ -164,6 +169,20 @@ object MvolaSmsParser {
         if (match == null) return null
         val raw = match.groupValues.drop(1).firstOrNull { it.isNotBlank() } ?: return null
         return parseAmount(raw)
+    }
+
+    private fun extractRefId(normalized: String): String? {
+        val candidates = refRegex.findAll(normalized)
+            .map {
+                it.groupValues[1]
+                    .trim()
+                    .trimEnd('.')
+                    .replace(trailingOperatorTagRegex, "")
+            }
+            .filter { it.isNotEmpty() }
+            .toList()
+        if (candidates.isEmpty()) return null
+        return candidates.lastOrNull { token -> token.any { it.isDigit() } }
     }
 
     fun parseSingle(
@@ -177,7 +196,7 @@ object MvolaSmsParser {
             .replace('\u202F', ' ')
             .replace(Regex("""\s+"""), " ")
 
-        val extractedRef = refRegex.find(normalized)?.groupValues?.get(1)?.trim()?.trimEnd('.')
+        val extractedRef = extractRefId(normalized)
         val bonusMatch = bonusOrCommissionRegex.find(normalized)
         val hasBonusOrCommission = bonusMatch != null
         val bonusI = extractMatchedAmount(bonusMatch) ?: 0L
@@ -193,8 +212,8 @@ object MvolaSmsParser {
             val name = match.groupValues[1].trim()
             val phone = match.groupValues[2].trim()
             val amountH = parseAmount(match.groupValues[3]) ?: return null
-            val dateText = match.groupValues[4].trim()
-            val timeText = match.groupValues[5].trim()
+            val dateText = match.groupValues[4].trim().replace('-', '/')
+            val timeText = match.groupValues[5].trim().replace('h', ':').replace('H', ':')
             val timestamp = parseDateTimeToMillis(dateText, timeText, fallbackTimestampMillis)
             return ParsedSms(
                 operator = OperatorType.MVOLA,
@@ -220,8 +239,8 @@ object MvolaSmsParser {
             val amountH = parseAmount(match.groupValues[1]) ?: return null
             val rawName = match.groupValues[2].trim()
             val phone = match.groupValues[3].trim()
-            val dateText = match.groupValues[4].trim()
-            val timeText = match.groupValues[5].trim()
+            val dateText = match.groupValues[4].trim().replace('-', '/')
+            val timeText = match.groupValues[5].trim().replace('h', ':').replace('H', ':')
             val timestamp = parseDateTimeToMillis(dateText, timeText, fallbackTimestampMillis)
             val txType = if (hasBonusOrCommission) {
                 TransactionType.RETRAIT
@@ -255,8 +274,8 @@ object MvolaSmsParser {
             val amountH = parseAmount(match.groupValues[1]) ?: return null
             val rawName = match.groupValues[2].trim()
             val phone = match.groupValues[3].trim()
-            val dateText = match.groupValues[4].trim()
-            val timeText = match.groupValues[5].trim()
+            val dateText = match.groupValues[4].trim().replace('-', '/')
+            val timeText = match.groupValues[5].trim().replace('h', ':').replace('H', ':')
             val timestamp = parseDateTimeToMillis(dateText, timeText, fallbackTimestampMillis)
             return ParsedSms(
                 operator = OperatorType.MVOLA,
@@ -281,8 +300,8 @@ object MvolaSmsParser {
             val refId = extractedRef?.takeIf { it.isNotEmpty() } ?: return null
             val amountH = parseAmount(match.groupValues[1]) ?: return null
             val biller = match.groupValues[2].trim()
-            val dateText = match.groupValues[3].trim()
-            val timeText = match.groupValues[4].trim()
+            val dateText = match.groupValues[3].trim().replace('-', '/')
+            val timeText = match.groupValues[4].trim().replace('h', ':').replace('H', ':')
             val timestamp = parseDateTimeToMillis(dateText, timeText, fallbackTimestampMillis)
             val displayName = if (!raison.isNullOrBlank()) "$biller • $raison" else biller
             return ParsedSms(
@@ -676,7 +695,7 @@ object MvolaSmsParser {
             .sorted()
             .toList()
 
-        if (starts.isEmpty()) {
+        if (starts.size < 2) {
             return listOfNotNull(parseSingle(trimmed, fallbackTimestampMillis))
         }
 
@@ -697,8 +716,8 @@ object MvolaSmsParser {
         fallbackMillis: Long
     ): Triple<String, String, Long> {
         dateTimeRegex.find(normalizedSms)?.let { match ->
-            val dateText = match.groupValues[1].trim()
-            val timeText = match.groupValues[2].trim()
+            val dateText = match.groupValues[1].trim().replace('-', '/')
+            val timeText = match.groupValues[2].trim().replace('h', ':').replace('H', ':')
             val millis = parseDateTimeToMillis(dateText, timeText, fallbackMillis)
             return Triple(dateText, timeText, millis)
         }
@@ -711,8 +730,12 @@ object MvolaSmsParser {
             val min = match.groupValues[5]
             val dateText = "$dd/$mm/$yy"
             val timeText = "$hh:$min"
-            val millis = parseDateTimeToMillis(dateText, timeText, fallbackMillis)
-            return Triple(dateText, timeText, millis)
+            val millis = parseDateTimeToMillis(dateText, timeText, Long.MIN_VALUE)
+            val twoDaysMs = 2L * 86_400_000L
+            val fiveYearsMs = 5L * 365L * 86_400_000L
+            if (millis != Long.MIN_VALUE && millis <= fallbackMillis + twoDaysMs && millis >= fallbackMillis - fiveYearsMs) {
+                return Triple(dateText, timeText, millis)
+            }
         }
 
         return Triple(formatDate(fallbackMillis), formatTime(fallbackMillis), fallbackMillis)
@@ -758,10 +781,14 @@ object MvolaSmsParser {
         timeText: String,
         fallbackMillis: Long
     ): Long {
-        val combined = "$dateText $timeText"
-        val pattern = if (dateText.length == 8) "dd/MM/yy HH:mm" else "dd/MM/yyyy HH:mm"
+        val cleanDate = dateText.trim().replace('-', '/')
+        val cleanTime = timeText.trim().replace('h', ':').replace('H', ':')
+        val parts = cleanDate.split('/')
+        val yearPartLen = parts.getOrNull(2)?.length ?: 2
+        val datePattern = if (yearPartLen >= 4) "d/M/yyyy" else "d/M/yy"
+        val combined = "$cleanDate $cleanTime"
         return try {
-            val sdf = SimpleDateFormat(pattern, Locale.FRANCE).apply {
+            val sdf = SimpleDateFormat("$datePattern H:mm", Locale.FRANCE).apply {
                 isLenient = false
             }
             sdf.parse(combined)?.time ?: fallbackMillis

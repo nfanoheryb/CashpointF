@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -90,6 +91,7 @@ data class CashPointUiState(
     val periodTransactions: List<MvolaTransactionEntity> = emptyList(),
     val pendingValidationTransactions: List<MvolaTransactionEntity> = emptyList(),
     val allTransactionsCount: Int = 0,
+    val latestTransactionDateText: String? = null,
     val searchQuery: String = "",
     val selectedDateStartMillis: Long? = null,
     val ledgerOperatorFilter: OperatorFilter = OperatorFilter.ALL,
@@ -188,6 +190,7 @@ class CashPointViewModel(
             periodTransactions = periodTx,
             pendingValidationTransactions = pendingList,
             allTransactionsCount = transactions.size,
+            latestTransactionDateText = transactions.firstOrNull()?.dateText,
             searchQuery = filters.searchQuery,
             selectedDateStartMillis = filters.selectedDateStartMillis,
             ledgerOperatorFilter = filters.ledgerOperatorFilter,
@@ -458,22 +461,27 @@ class CashPointViewModel(
             filterState.update { it.copy(isImporting = true) }
             try {
                 val summary = repository.ingestSmsMessages(messages)
+                val allStored = repository.allTransactions.first()
+                val (todayStart, todayEnd) = Formatters.periodBounds(PeriodMode.DAILY, 0, nowMillisProvider())
+                val todayCount = allStored.count { it.timestampMillis in todayStart until todayEnd }
+                val totalCount = allStored.size
                 val msg = when {
                     summary.parsedCount == 0 ->
-                        "Tsy nahitana SMS MVola, Orange, na Airtel tao anaty boîte SMS."
+                        "Nojerena SMS ${messages.size}, 0 no voafantatra. Rehetra: $totalCount, androany: $todayCount."
                     summary.insertedCount == 0 ->
-                        "Efa ao daholo ny SMS rehetra (${summary.duplicateCount} Ref mitovy)."
+                        "Efa ao daholo (${summary.duplicateCount} mitovy). Rehetra: $totalCount, androany: $todayCount."
                     summary.duplicateCount > 0 ->
-                        "SMS vaovao ${summary.insertedCount} nampidirina (${summary.duplicateCount} efa tao)."
+                        "SMS vaovao ${summary.insertedCount} nampidirina (${summary.duplicateCount} efa tao). Androany: $todayCount."
                     else ->
-                        "SMS vaovao ${summary.insertedCount} nampidirina avy ao amin'ny boîte SMS!"
+                        "SMS vaovao ${summary.insertedCount} nampidirina! Androany: $todayCount, rehetra: $totalCount."
                 }
                 filterState.update { it.copy(isImporting = false, statusMessage = msg) }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                val detail = "${e.javaClass.simpleName}: ${e.message?.take(60) ?: ""}".trim()
                 filterState.update {
                     it.copy(
                         isImporting = false,
-                        statusMessage = "Nisy olana teo am-pamakiana ny boîte SMS."
+                        statusMessage = "Olana SMS ($detail)"
                     )
                 }
             }
