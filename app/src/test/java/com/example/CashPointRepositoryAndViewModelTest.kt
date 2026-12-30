@@ -492,4 +492,58 @@ class CashPointRepositoryAndViewModelTest {
 
         collectJob.cancel()
     }
+
+    @Test
+    fun `viewmodel saves manual transfer and cash transactions with profit calculation and filtering`() = runTest {
+        val now = MvolaSmsParser.parseDateTimeToMillis("30/12/26", "04:22", 0L)
+        val viewModel = CashPointViewModel(repository, nowMillisProvider = { now })
+        val collectJob = launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.addManualTransaction(
+            operator = OperatorType.MVOLA,
+            type = TransactionType.TRANSFERT_MIVOAKA,
+            senderPhone = "0341111111",
+            customerInput = "0342222222 RAKOTO",
+            amountH = 20_000L,
+            bonusI = 200L,
+            fraisJ = 500L,
+            refId = "",
+            timestampMillis = now,
+            note = "Vola nampidirina tanana"
+        )
+        viewModel.addManualTransaction(
+            operator = OperatorType.CASH,
+            type = TransactionType.DEPOT,
+            senderPhone = "",
+            customerInput = "BEMA",
+            amountH = 10_000L,
+            bonusI = 100L,
+            fraisJ = 0L,
+            refId = "CASH-TEST-1",
+            timestampMillis = now + 1_000L,
+            note = "Espèces"
+        )
+        advanceUntilIdle()
+
+        val all = dao.getAllTransactionsOnce()
+        assertEquals(2, all.size)
+
+        val transfer = all.first { it.type == TransactionType.TRANSFERT_MIVOAKA }
+        assertTrue(transfer.refId.startsWith("MAN-"))
+        assertEquals("RAKOTO", transfer.name)
+        assertEquals("0342222222", transfer.phoneNumber)
+        assertTrue(transfer.rawSms.contains("Mandefa: 0341111111"))
+        assertTrue(transfer.rawSms.contains("Fanamarihana: Vola nampidirina tanana"))
+        // 20 000 Ar bracket: K=1500, L=550 -> 1500 - 550 - 500 + 200 = 650
+        assertEquals(650L, transfer.tombonyM)
+
+        viewModel.setLedgerOperatorFilter(OperatorFilter.CASH)
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
+        assertEquals("CASH-TEST-1", viewModel.uiState.value.filteredTransactions.first().refId)
+        assertEquals(100L, viewModel.uiState.value.filteredTransactions.first().tombonyM)
+
+        collectJob.cancel()
+    }
 }

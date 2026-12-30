@@ -24,4 +24,5 @@
     <string name="desc_backspace">Hamafa isa</string>
     <string name="desc_fingerprint_unlock">Hamaha amin\'ny fanalahidin\'ny finday</string>
     <string name="desc_filter_date">Hisafidy daty</string>
+    <string name="desc_add_transaction">Hanampy fifanakalozana</string>
 </resources>

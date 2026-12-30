@@ -85,6 +85,18 @@ class CashPointRepository(
         return dao.insertTransaction(entity) != -1L
     }
 
+    suspend fun saveManualTransaction(
+        parsed: ParsedSms,
+        manualOverride: Boolean = false
+    ): Boolean {
+        ensureDefaultFeeBrackets()
+        val brackets = dao.getFeeBracketsOnce()
+        val factureTable = dao.getFactureBracketsOnce()
+        val entity = ProfitCalculator.calculate(parsed, brackets, factureTable)
+            .copy(manualOverride = manualOverride)
+        return dao.insertTransaction(entity) != -1L
+    }
+
     suspend fun ingestPastedText(
         rawText: String,
         fallbackTimestampMillis: Long = System.currentTimeMillis()

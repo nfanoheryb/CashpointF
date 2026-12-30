@@ -10,10 +10,15 @@ import com.example.data.local.FeeBracketEntity
 import com.example.data.local.MvolaTransactionEntity
 import com.example.data.local.OperatorType
 import com.example.data.local.TransactionType
+import com.example.data.parser.MvolaSmsParser
+import com.example.data.parser.ParsedSms
 import com.example.data.parser.ProfitCalculator
 import com.example.data.repository.CashPointRepository
 import com.example.ui.model.Formatters
 import com.example.ui.model.PeriodMode
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,7 +33,8 @@ enum class OperatorFilter(val label: String) {
     ALL("Rehetra"),
     MVOLA("MVola"),
     ORANGE_MONEY("Orange"),
-    AIRTEL_MONEY("Airtel")
+    AIRTEL_MONEY("Airtel"),
+    CASH("Cash")
 }
 
 enum class TypeFilter(val label: String) {
@@ -220,6 +226,7 @@ class CashPointViewModel(
             OperatorFilter.MVOLA -> tx.operator == OperatorType.MVOLA
             OperatorFilter.ORANGE_MONEY -> tx.operator == OperatorType.ORANGE_MONEY
             OperatorFilter.AIRTEL_MONEY -> tx.operator == OperatorType.AIRTEL_MONEY
+            OperatorFilter.CASH -> tx.operator == OperatorType.CASH
         }
     }
 
@@ -442,6 +449,96 @@ class CashPointViewModel(
             filterState.update {
                 it.copy(statusMessage = "Voahova ny kajy Faktiora (${tx.refId}): Tombony ${Formatters.formatAr(profit)}.")
             }
+        }
+    }
+
+    fun previewManualProfit(
+        operator: OperatorType,
+        type: TransactionType,
+        amountH: Long,
+        bonusI: Long,
+        fraisJ: Long
+    ): Long {
+        val state = uiState.value
+        val dummy = ParsedSms(
+            operator = operator,
+            type = type,
+            refId = "PREVIEW",
+            solde = 0L,
+            name = "",
+            phoneNumber = "",
+            dateText = "",
+            timeText = "",
+            timestampMillis = 0L,
+            amountH = amountH,
+            bonusI = bonusI,
+            fraisJ = fraisJ,
+            needsValidation = false,
+            rawSms = ""
+        )
+        return ProfitCalculator.calculate(dummy, state.feeBrackets, state.factureBrackets).tombonyM
+    }
+
+    fun addManualTransaction(
+        operator: OperatorType,
+        type: TransactionType,
+        senderPhone: String,
+        customerInput: String,
+        amountH: Long,
+        bonusI: Long,
+        fraisJ: Long,
+        refId: String,
+        timestampMillis: Long,
+        note: String
+    ) {
+        if (amountH <= 0L) return
+        viewModelScope.launch {
+            val phoneMatch = Regex("""\+?\d{8,13}""").find(customerInput)
+            val fallbackName = "${type.label} ${operator.shortLabel}"
+            val phoneNumber = phoneMatch?.value?.trim().orEmpty()
+            val displayName = if (phoneMatch != null) {
+                customerInput.removeRange(phoneMatch.range).trim(' ', '-', '/', '•', ',').ifEmpty { fallbackName }
+            } else {
+                customerInput.trim().ifEmpty { fallbackName }
+            }
+
+            val finalRefId = refId.trim().ifEmpty {
+                val now = nowMillisProvider()
+                val stamp = SimpleDateFormat("yyMMddHHmmss", Locale.US).format(Date(now))
+                val suffix = (now % 1000L).toString().padStart(3, '0')
+                "MAN-$stamp-$suffix"
+            }
+
+            val rawSummary = buildList {
+                add("Fampidirana tanana (${operator.label} • ${type.label})")
+                if (senderPhone.isNotBlank()) add("Mandefa: ${senderPhone.trim()}")
+                if (note.isNotBlank()) add("Fanamarihana: ${note.trim()}")
+            }.joinToString(" • ")
+
+            val parsed = ParsedSms(
+                operator = operator,
+                type = type,
+                refId = finalRefId,
+                solde = 0L,
+                name = displayName,
+                phoneNumber = phoneNumber,
+                dateText = MvolaSmsParser.formatDate(timestampMillis),
+                timeText = MvolaSmsParser.formatTime(timestampMillis),
+                timestampMillis = timestampMillis,
+                amountH = amountH,
+                bonusI = bonusI,
+                fraisJ = fraisJ,
+                needsValidation = false,
+                rawSms = rawSummary
+            )
+            val isManualFacture = type == TransactionType.FACTURE && (bonusI > 0L || fraisJ > 0L)
+            val inserted = repository.saveManualTransaction(parsed, manualOverride = isManualFacture)
+            val msg = if (inserted) {
+                "Voatahiry ny ${type.label} ${operator.shortLabel} (${Formatters.formatAr(amountH)})!"
+            } else {
+                "Efa voatahiry teo aloha io Ref io ($finalRefId)."
+            }
+            filterState.update { it.copy(statusMessage = msg) }
         }
     }
 

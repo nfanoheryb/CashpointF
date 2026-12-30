@@ -61,6 +61,8 @@ import com.example.data.parser.MvolaSmsParser
 import com.example.ui.model.Formatters
 import com.example.ui.theme.AirtelBrand
 import com.example.ui.theme.AirtelBrandTint
+import com.example.ui.theme.CashSlate
+import com.example.ui.theme.CashSlateTint
 import com.example.ui.theme.DepotEmerald
 import com.example.ui.theme.DepotEmeraldTint
 import com.example.ui.theme.FacturePurple
@@ -88,6 +90,7 @@ fun OperatorBadge(
         OperatorType.MVOLA -> MvolaGreenTint to MvolaGreen
         OperatorType.ORANGE_MONEY -> OrangeBrandTint to OrangeBrand
         OperatorType.AIRTEL_MONEY -> AirtelBrandTint to AirtelBrand
+        OperatorType.CASH -> CashSlateTint to CashSlate
     }
     Box(
         modifier = modifier

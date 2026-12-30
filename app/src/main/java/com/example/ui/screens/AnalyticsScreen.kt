@@ -60,6 +60,8 @@ import com.example.ui.model.Formatters
 import com.example.ui.model.PeriodMode
 import com.example.ui.theme.AirtelBrand
 import com.example.ui.theme.AirtelBrandTint
+import com.example.ui.theme.CashSlate
+import com.example.ui.theme.CashSlateTint
 import com.example.ui.theme.DepotEmerald
 import com.example.ui.theme.DepotEmeraldTint
 import com.example.ui.theme.FacturePurple
@@ -386,6 +388,7 @@ private fun OperatorPerformanceCard(transactions: List<MvolaTransactionEntity>) 
                     OperatorType.MVOLA -> MvolaGreen to MvolaGreenTint
                     OperatorType.ORANGE_MONEY -> OrangeBrand to OrangeBrandTint
                     OperatorType.AIRTEL_MONEY -> AirtelBrand to AirtelBrandTint
+                    OperatorType.CASH -> CashSlate to CashSlateTint
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

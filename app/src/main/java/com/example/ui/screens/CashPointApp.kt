@@ -25,6 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Settings
@@ -35,7 +36,9 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -110,6 +113,7 @@ fun CashPointApp(
     var pendingLockScreenCode by remember { mutableStateOf("") }
 
     var currentTab by remember { mutableStateOf(AppTab.DASHBOARD) }
+    var showAddTransactionSheet by remember { mutableStateOf(false) }
     var showPasteDialog by remember { mutableStateOf(false) }
     var showSmsDiagnosticDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -604,6 +608,21 @@ fun CashPointApp(
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            floatingActionButton = {
+                if (currentTab == AppTab.DASHBOARD || currentTab == AppTab.LEDGER) {
+                    FloatingActionButton(
+                        onClick = { showAddTransactionSheet = true },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.testTag("add_transaction_fab")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = stringResource(R.string.desc_add_transaction)
+                        )
+                    }
+                }
+            },
             bottomBar = {
                 if (!useRail) {
                     NavigationBar {
@@ -808,6 +827,28 @@ fun CashPointApp(
                 }
             }
         }
+    }
+
+    if (showAddTransactionSheet) {
+        AddTransactionSheet(
+            onPreviewProfit = viewModel::previewManualProfit,
+            onSave = { draft ->
+                showAddTransactionSheet = false
+                viewModel.addManualTransaction(
+                    operator = draft.operator,
+                    type = draft.type,
+                    senderPhone = draft.senderPhone,
+                    customerInput = draft.customerInput,
+                    amountH = draft.amountH,
+                    bonusI = draft.bonusI,
+                    fraisJ = draft.fraisJ,
+                    refId = draft.refId,
+                    timestampMillis = draft.timestampMillis,
+                    note = draft.note
+                )
+            },
+            onDismiss = { showAddTransactionSheet = false }
+        )
     }
 
     if (showPasteDialog) {
