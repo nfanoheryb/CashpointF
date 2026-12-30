@@ -39,12 +39,13 @@ enum class OperatorFilter(val label: String) {
 
 enum class TypeFilter(val label: String) {
     ALL("Rehetra"),
+    AFINDRA("Afindra"),
+    TRANSFERT_MIDITRA("Afindra Miditra"),
+    TRANSFERT_MIVOAKA("Afindra Mivoaka"),
     DEPOT("Dépôt"),
     RETRAIT("Retrait"),
     FAHANA("Fahana"),
     FACTURE("Faktiora"),
-    TRANSFERT_MIDITRA("Afindra Miditra"),
-    TRANSFERT_MIVOAKA("Afindra Mivoaka"),
     PENDING_VALIDATION("Mila fanamarinana")
 }
 
@@ -174,6 +175,9 @@ class CashPointViewModel(
             val matchesOp = matchesOperator(tx, filters.ledgerOperatorFilter)
             val matchesType = when (filters.typeFilter) {
                 TypeFilter.ALL -> true
+                TypeFilter.AFINDRA ->
+                    tx.type == TransactionType.TRANSFERT_MIDITRA ||
+                        tx.type == TransactionType.TRANSFERT_MIVOAKA
                 TypeFilter.DEPOT -> tx.type == TransactionType.DEPOT
                 TypeFilter.RETRAIT -> tx.type == TransactionType.RETRAIT
                 TypeFilter.FAHANA -> tx.type == TransactionType.FAHANA
@@ -417,6 +421,25 @@ class CashPointViewModel(
 
     fun setTypeFilter(filter: TypeFilter) {
         filterState.update { it.copy(typeFilter = filter) }
+    }
+
+    fun focusLedgerOnType(type: TransactionType) {
+        val targetFilter = when (type) {
+            TransactionType.TRANSFERT_MIDITRA,
+            TransactionType.TRANSFERT_MIVOAKA -> TypeFilter.AFINDRA
+            TransactionType.DEPOT -> TypeFilter.DEPOT
+            TransactionType.RETRAIT -> TypeFilter.RETRAIT
+            TransactionType.FAHANA -> TypeFilter.FAHANA
+            TransactionType.FACTURE -> TypeFilter.FACTURE
+        }
+        filterState.update {
+            it.copy(
+                searchQuery = "",
+                selectedDateStartMillis = null,
+                ledgerOperatorFilter = OperatorFilter.ALL,
+                typeFilter = targetFilter
+            )
+        }
     }
 
     fun setLedgerViewMode(mode: LedgerViewMode) {

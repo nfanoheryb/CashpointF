@@ -544,6 +544,14 @@ class CashPointRepositoryAndViewModelTest {
         assertEquals("CASH-TEST-1", viewModel.uiState.value.filteredTransactions.first().refId)
         assertEquals(100L, viewModel.uiState.value.filteredTransactions.first().tombonyM)
 
+        // Saving/focusing an Afindra entry clears prior filters and shows it inside Afindra view
+        viewModel.focusLedgerOnType(TransactionType.TRANSFERT_MIVOAKA)
+        advanceUntilIdle()
+        assertEquals(TypeFilter.AFINDRA, viewModel.uiState.value.typeFilter)
+        assertEquals(OperatorFilter.ALL, viewModel.uiState.value.ledgerOperatorFilter)
+        assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
+        assertEquals(TransactionType.TRANSFERT_MIVOAKA, viewModel.uiState.value.filteredTransactions.first().type)
+
         collectJob.cancel()
     }
 }

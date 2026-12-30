@@ -36,7 +36,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -610,17 +610,19 @@ fun CashPointApp(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             floatingActionButton = {
                 if (currentTab == AppTab.DASHBOARD || currentTab == AppTab.LEDGER) {
-                    FloatingActionButton(
+                    ExtendedFloatingActionButton(
                         onClick = { showAddTransactionSheet = true },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = null
+                            )
+                        },
+                        text = { Text("Hanampy Afindra") },
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.testTag("add_transaction_fab")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = stringResource(R.string.desc_add_transaction)
-                        )
-                    }
+                    )
                 }
             },
             bottomBar = {
@@ -846,6 +848,8 @@ fun CashPointApp(
                     timestampMillis = draft.timestampMillis,
                     note = draft.note
                 )
+                viewModel.focusLedgerOnType(draft.type)
+                currentTab = AppTab.LEDGER
             },
             onDismiss = { showAddTransactionSheet = false }
         )
